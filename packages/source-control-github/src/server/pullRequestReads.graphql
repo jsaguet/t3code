@@ -137,6 +137,12 @@ query PullRequestCore(
           }
         }
       }
+      # `gh pr merge` and GitHub's merge button enqueue a pull request without an auto-merge request.
+      isInMergeQueue @include(if: $mergeQueue)
+      mergeQueueEntry @include(if: $mergeQueue) {
+        state
+        position
+      }
       viewerCanUpdate
       viewerDidAuthor
       viewerCanUpdateBranch
@@ -638,6 +644,7 @@ query PullRequestActionState($owner: String!, $name: String!, $number: Int!, $he
       id
       headRefOid
       isMergeQueueEnabled
+      isInMergeQueue
       mergeStateStatus
       baseRef {
         compare(headRef: $headRef) {
