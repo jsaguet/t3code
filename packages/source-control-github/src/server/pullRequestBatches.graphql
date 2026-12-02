@@ -53,7 +53,12 @@ query PullRequestSummary($owner: String!, $name: String!, $number: Int!) {
 }
 
 # github.com only: Enterprise Server has no pull request stacks.
-query PullRequestSummaryWithStacks($owner: String!, $name: String!, $number: Int!) {
+query PullRequestSummaryWithStacks(
+  $owner: String!
+  $name: String!
+  $number: Int!
+  $mergeQueue: Boolean!
+) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       ...PullRequestSummaryFields
@@ -63,6 +68,11 @@ query PullRequestSummaryWithStacks($owner: String!, $name: String!, $number: Int
         baseRefName
       }
       stackEntry {
+        position
+      }
+      isInMergeQueue @include(if: $mergeQueue)
+      mergeQueueEntry @include(if: $mergeQueue) {
+        state
         position
       }
     }

@@ -909,6 +909,13 @@ describe("the compact row's single action slot", () => {
       ),
     ).toBe("fix");
   });
+
+  it("offers no merge once auto-merge or the merge queue will merge it", () => {
+    expect(resolveThreadPanelPullRequestAction(openDetail({ autoMergeEnabled: true }))).toBeNull();
+    expect(resolveThreadPanelPullRequestAction(openDetail({ autoMergeEnabled: false }))).toBe(
+      "merge",
+    );
+  });
 });
 
 describe("cached pull request detail", () => {

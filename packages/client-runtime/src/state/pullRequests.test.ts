@@ -55,6 +55,7 @@ import {
   editHeldPullRequestListEntries,
   EMPTY_PULL_REQUEST_REFRESH_LOG,
   heldPullRequestListEntriesAtom,
+  patchPullRequestListEntries,
   pullRequestHostAnswer,
   pullRequestPendingEditsAtom,
   pullRequestPendingEditsFor,
@@ -901,6 +902,42 @@ const actionListEntry: PullRequestListEntry = {
   viewerReviewRequested: false,
   labels: [],
 };
+
+it("shows a listed pull request as queued from a reply, and drops the queue once dequeued", () => {
+  const queuedReply = {
+    ...actionReply,
+    provider: SourceControlProviderKind.make("github"),
+    state: "open" as const,
+    updatedAt: "2026-10-27T11:00:00Z",
+    observedAt: 300,
+    autoMergeEnabled: true,
+    mergeQueue: { state: "awaiting-checks" as const, position: 2 },
+  };
+  const queued = patchPullRequestListEntries(
+    { state: "open" },
+    [actionListEntry],
+    actionReference,
+    queuedReply,
+  );
+  expect(queued !== "refresh" && queued[0]?.mergeQueue).toEqual({
+    state: "awaiting-checks",
+    position: 2,
+  });
+  if (queued === "refresh") return;
+  const { mergeQueue: _queue, ...dequeuedReply } = {
+    ...queuedReply,
+    updatedAt: "2026-10-27T12:00:00Z",
+    observedAt: 400,
+    autoMergeEnabled: false,
+  };
+  const dequeued = patchPullRequestListEntries(
+    { state: "open" },
+    queued,
+    actionReference,
+    dequeuedReply,
+  );
+  expect(dequeued !== "refresh" && "mergeQueue" in dequeued[0]!).toBe(false);
+});
 
 function actionReplyClient(overrides: Record<string, unknown> = {}) {
   return {

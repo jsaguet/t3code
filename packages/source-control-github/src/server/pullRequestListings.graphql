@@ -8,7 +8,14 @@
 # `additions` and `deletions` are asked for only with `$stats`: measured over twelve repositories
 # at a hundred rows, a search answers in ~4.0s without them and ~7.1s with them, for two numbers at
 # the end of a row. The cross-repository search reads them afterwards, in `PullRequestStats`.
+# Merge queue state exists on github.com only (`$mergeQueue`).
 fragment PullRequestRow on PullRequest {
+  # `gh pr merge` and GitHub's merge button enqueue a pull request without an auto-merge request.
+  isInMergeQueue @include(if: $mergeQueue)
+  mergeQueueEntry @include(if: $mergeQueue) {
+    state
+    position
+  }
   number
   title
   url
@@ -89,7 +96,13 @@ fragment PullRequestRowStack on PullRequest {
 # Every repository of a host in one read, which is what makes a listing one request rather than
 # one per repository. `$first` is at most 100: `search` refuses anything larger with
 # EXCESSIVE_PAGINATION.
-query PullRequestSearch($q: String!, $first: Int!, $after: String, $stats: Boolean!) {
+query PullRequestSearch(
+  $q: String!
+  $first: Int!
+  $after: String
+  $stats: Boolean!
+  $mergeQueue: Boolean!
+) {
   search(query: $q, type: ISSUE, first: $first, after: $after) {
     pageInfo {
       hasNextPage
@@ -110,6 +123,7 @@ query PullRequestList(
   $first: Int!
   $after: String
   $stats: Boolean!
+  $mergeQueue: Boolean!
 ) {
   repository(owner: $owner, name: $name) {
     pullRequests(
@@ -129,7 +143,13 @@ query PullRequestList(
   }
 }
 
-query PullRequestSearchWithStacks($q: String!, $first: Int!, $after: String, $stats: Boolean!) {
+query PullRequestSearchWithStacks(
+  $q: String!
+  $first: Int!
+  $after: String
+  $stats: Boolean!
+  $mergeQueue: Boolean!
+) {
   search(query: $q, type: ISSUE, first: $first, after: $after) {
     pageInfo {
       hasNextPage

@@ -1939,7 +1939,7 @@ export const make = Effect.gen(function* () {
       }
       const result =
         input.host.toLowerCase() === "github.com"
-          ? yield* GraphQLResolver.request(lookup, stackedSummaryResolver)
+          ? yield* GraphQLResolver.request({ ...lookup, mergeQueue: true }, stackedSummaryResolver)
           : yield* GraphQLResolver.request(lookup, summaryResolver);
       const pullRequest = result.repository?.pullRequest;
       if (pullRequest == null) {
@@ -2040,6 +2040,7 @@ export const make = Effect.gen(function* () {
                   first: pageRows(rows),
                   after,
                   stats: true,
+                  mergeQueue: stacks,
                 })
                 .pipe(Effect.map((result) => toPage(toPullRequestRows(result.search))))
             : client
@@ -2050,6 +2051,7 @@ export const make = Effect.gen(function* () {
                   first: pageRows(rows),
                   after,
                   stats: true,
+                  mergeQueue: stacks,
                 })
                 .pipe(
                   Effect.map((result) =>
@@ -2180,8 +2182,15 @@ export const make = Effect.gen(function* () {
                 first: pageRows(rows),
                 after,
                 stats: false,
+                mergeQueue: true,
               })
-            : client.PullRequestSearch({ q: query, first: pageRows(rows), after, stats: false })
+            : client.PullRequestSearch({
+                q: query,
+                first: pageRows(rows),
+                after,
+                stats: false,
+                mergeQueue: false,
+              })
           ).pipe(
             graphql({ ...input, operation: "searchPullRequests" }),
             Effect.map(({ search }) => {
@@ -2800,16 +2809,37 @@ export const make = Effect.gen(function* () {
         const stackNumber = input.stackNumber;
         const target = { ...input, operation: "runPullRequestAction" };
         // A stack auto-merge request sits on the layer it was armed on and covers those below.
+        // A layer enqueued directly has no request to disable; it leaves only by being dequeued.
         if (input.action === "disable-auto-merge")
-          return pullRequestNodeId(target).pipe(
-            Effect.flatMap((pullRequestId) =>
-              actionSummary(
-                client
-                  .DisableStackAutoMerge({ pullRequestId })
-                  .pipe(Effect.map((result) => result.disablePullRequestAutoMerge?.pullRequest)),
-              ).pipe(graphql(target)),
-            ),
-          );
+          return Effect.gen(function* () {
+            const { owner, name } = parseRepositorySelector(input.repository);
+            const state = yield* client
+              .PullRequestActionState({
+                owner,
+                name,
+                number: input.number,
+                headRef: `refs/pull/${input.number}/head`,
+              })
+              .pipe(
+                toleratingMissingPullRef(decodePullRequestActionState),
+                graphql({ ...target, allowReserve: true }),
+                Effect.map((result) => result.repository?.pullRequest ?? null),
+                Effect.flatMap(found(target)),
+              );
+            return yield* actionSummary(
+              state.isInMergeQueue
+                ? client
+                    .DequeuePullRequest({ pullRequestId: state.id })
+                    .pipe(
+                      Effect.map(
+                        (result) => result.dequeuePullRequest?.mergeQueueEntry?.pullRequest,
+                      ),
+                    )
+                : client
+                    .DisableStackAutoMerge({ pullRequestId: state.id })
+                    .pipe(Effect.map((result) => result.disablePullRequestAutoMerge?.pullRequest)),
+            ).pipe(graphql(target));
+          });
         const stackAction = (action: typeof input.action) =>
           runGitHubStackAction({ ...input, action, stackNumber }).pipe(
             Effect.provideService(GitHubRest.GitHubRest, api),

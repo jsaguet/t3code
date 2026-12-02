@@ -21,7 +21,6 @@ import {
   type PullRequestAction,
   type PullRequestDetail,
   type PullRequestMergeMethod,
-  type PullRequestMergeQueueEntry,
   type PullRequestListEntry,
   type PullRequestUpdateMethod,
   type PullRequestRef,
@@ -177,6 +176,7 @@ import {
   PullRequestActorLabel,
   PullRequestMetaLine,
   PullRequestReviewOutcomeIcon,
+  mergeQueueLabel,
   pullRequestChecksState,
   pullRequestChecksStatePresentation,
   pullRequestReviewOutcomeToneClassName,
@@ -294,17 +294,6 @@ const AUTO_MERGE_LABELS: Record<PullRequestMergeMethod, string> = {
   squash: msg("Auto-merge (squash and merge)"),
   rebase: msg("Auto-merge (rebase and merge)"),
   "fast-forward": msg("Auto-merge (fast-forward merge)"),
-};
-
-const MERGE_QUEUE_LABELS: Record<
-  PullRequestMergeQueueEntry["state"],
-  (position: number) => string | Msg
-> = {
-  queued: (position) => msg`Queued (#${{ position }}, waiting)`,
-  "awaiting-checks": (position) => msg`Queued (#${{ position }}, awaiting checks)`,
-  mergeable: (position) => msg`Queued (#${{ position }}, ready to merge)`,
-  unmergeable: (position) => msg`Queued (#${{ position }}, cannot merge)`,
-  locked: (position) => msg`Queued (#${{ position }}, locked)`,
 };
 
 const UPDATE_BRANCH_REBASE_FAILURE_HINT = msg(
@@ -1008,7 +997,10 @@ export function PullRequestDetailPanel({
           : actionFailureHints(changeRequestTermKind(terminology))[action];
       toastManager.add({
         type: "error",
-        title: actionFailureLabels(changeRequestTermKind(terminology))[action],
+        title:
+          action === "disable-auto-merge" && detail?.mergeQueue !== undefined
+            ? m(msg("Could not remove this from the merge queue"))
+            : actionFailureLabels(changeRequestTermKind(terminology))[action],
         description: readableFailure(failure, hint),
       });
       // A refused merge usually means new commits, so show what the host has now.
@@ -1591,14 +1583,20 @@ export function PullRequestDetailPanel({
     projectDefaultMergeMethod,
     lastSelectedMergeMethod,
   );
-  const selectedMergeMethodLabel = resolve(PULL_REQUEST_MERGE_METHOD_LABELS[selectedMergeMethod]);
-  const pendingAutoMergeLabel = resolve(AUTO_MERGE_LABELS[selectedMergeMethod]);
+  // A branch behind a merge queue enqueues on merge, as GitHub's "Merge when ready" does.
+  const queueRequired = detail?.mergeQueueRequired === true;
+  const selectedMergeMethodLabel = queueRequired
+    ? gt`Merge when ready`
+    : resolve(PULL_REQUEST_MERGE_METHOD_LABELS[selectedMergeMethod]);
+  const pendingAutoMergeLabel = queueRequired
+    ? gt`Merge when ready`
+    : resolve(AUTO_MERGE_LABELS[selectedMergeMethod]);
   const conflicting = isPullRequestConflicting(detail);
   const autoMergeArmed = detail?.state === "open" && detail.autoMergeEnabled === true;
   const armedMergeMethod = detail?.autoMergeMethod;
   const mergeQueue = autoMergeArmed ? detail.mergeQueue : undefined;
   const armedAutoMergeLabel = mergeQueue
-    ? resolve(MERGE_QUEUE_LABELS[mergeQueue.state](mergeQueue.position))
+    ? mergeQueueLabel(mergeQueue, resolve)
     : armedMergeMethod
       ? resolve(AUTO_MERGE_LABELS[armedMergeMethod])
       : gt`Auto-merge`;

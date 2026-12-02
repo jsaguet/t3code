@@ -9,6 +9,7 @@ import {
   PullRequestInvolvement,
   PullRequestListState,
   PullRequestMergeability,
+  PullRequestMergeQueueEntry,
   PullRequestMergeMethod,
   PullRequestReviewVerdict,
   PullRequestReviewDecision,
@@ -559,6 +560,9 @@ export const ReadPullRequestResult = Schema.Struct({
   mergeability: PullRequestMergeability,
   behindBy: Schema.NullOr(Schema.Int),
   autoMergeEnabled: Schema.NullOr(Schema.Boolean),
+  mergeQueue: Schema.optional(PullRequestMergeQueueEntry).annotate({
+    description: "Set while the PR waits in the merge queue; it merges when the queue reaches it.",
+  }),
   checks: Schema.Struct({
     passed: Schema.Int,
     pending: Schema.Int,
@@ -626,6 +630,7 @@ export const ListPullRequestsResult = Schema.Struct({
       isDraft: Schema.Boolean,
       reviewDecision: Schema.NullOr(PullRequestReviewDecision),
       checksState: Schema.NullOr(PullRequestChecksState),
+      mergeQueue: Schema.optional(PullRequestMergeQueueEntry),
       updatedAt: Schema.String,
     }),
   ),
@@ -659,6 +664,9 @@ export const MergePullRequestResult = Schema.Struct({
       "open while auto-merge or a merge queue waits for checks. null: done, but not read back.",
   }),
   note: Schema.optional(Schema.String),
+  mergeQueue: Schema.optional(PullRequestMergeQueueEntry).annotate({
+    description: "Where the PR now waits in the merge queue.",
+  }),
 });
 export type MergePullRequestResult = typeof MergePullRequestResult.Type;
 

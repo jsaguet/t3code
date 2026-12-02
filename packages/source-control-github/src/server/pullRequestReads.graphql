@@ -139,6 +139,7 @@ query PullRequestCore(
       }
       # `gh pr merge` and GitHub's merge button enqueue a pull request without an auto-merge request.
       isInMergeQueue @include(if: $mergeQueue)
+      isMergeQueueEnabled @include(if: $mergeQueue)
       mergeQueueEntry @include(if: $mergeQueue) {
         state
         position

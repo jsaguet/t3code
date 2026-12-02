@@ -10,6 +10,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { PullRequestMergeQueueEntry } from "./pullRequest.ts";
 import { SourceControlProviderError, SourceControlProviderInfo } from "./sourceControl.ts";
 import { VcsDriverKind } from "./vcs.ts";
 
@@ -224,6 +225,8 @@ const VcsStatusChangeRequest = Schema.Struct({
   state: VcsStatusChangeRequestState,
   isDraft: Schema.optional(Schema.Boolean),
   updatedAt: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Set while the pull request waits in the host's merge queue. */
+  mergeQueue: Schema.optional(PullRequestMergeQueueEntry),
 });
 
 const VcsStatusLocalShape = {

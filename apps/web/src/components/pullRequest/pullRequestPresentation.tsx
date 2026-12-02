@@ -6,6 +6,7 @@ import type {
   PullRequestChecksState,
   PullRequestLabel,
   PullRequestMergeability,
+  PullRequestMergeQueueEntry,
   PullRequestReviewDecision,
   PullRequestState,
   ScopedThreadRef,
@@ -113,13 +114,41 @@ export function PullRequestReviewDecisionGlyph({
   );
 }
 
+const MERGE_QUEUE_LABELS: Record<
+  PullRequestMergeQueueEntry["state"],
+  (position: number) => string | Msg
+> = {
+  queued: (position) => msg`Queued (#${{ position }}, waiting)`,
+  "awaiting-checks": (position) => msg`Queued (#${{ position }}, awaiting checks)`,
+  mergeable: (position) => msg`Queued (#${{ position }}, ready to merge)`,
+  unmergeable: (position) => msg`Queued (#${{ position }}, cannot merge)`,
+  locked: (position) => msg`Queued (#${{ position }}, locked)`,
+};
+
+/** "Queued (#2, awaiting checks)": where a pull request waits in the merge queue. */
+export function mergeQueueLabel(
+  entry: PullRequestMergeQueueEntry,
+  resolve: MessageResolver = m,
+): string {
+  return resolve(MERGE_QUEUE_LABELS[entry.state](entry.position));
+}
+
 export function resolvePullRequestState(
   input: {
     readonly state: PullRequestState;
     readonly isDraft: boolean;
+    /** An open pull request waiting in the merge queue shows as queued. */
+    readonly mergeQueue?: PullRequestMergeQueueEntry | undefined;
   },
   resolve: MessageResolver = m,
 ): PullRequestStatePresentation {
+  if (input.state === "open" && !input.isDraft && input.mergeQueue !== undefined) {
+    return {
+      label: mergeQueueLabel(input.mergeQueue, resolve),
+      toneClassName: input.mergeQueue.state === "unmergeable" ? "text-destructive" : "text-warning",
+      Icon: PullRequestGlyph.queued,
+    };
+  }
   const key = input.state === "open" && input.isDraft ? "draft" : input.state;
   const presentation = PULL_REQUEST_STATE_PRESENTATION[key];
   return { ...presentation, label: resolve(presentation.label) };
@@ -155,14 +184,16 @@ function resolvePullRequestConflict(
 export function PullRequestStateGlyph({
   state,
   isDraft,
+  mergeQueue,
   className,
 }: {
   state: PullRequestState;
   isDraft: boolean;
+  mergeQueue?: PullRequestMergeQueueEntry | undefined;
   className?: string;
 }) {
   const m = useMessages();
-  const presentation = resolvePullRequestState({ state, isDraft }, m);
+  const presentation = resolvePullRequestState({ state, isDraft, mergeQueue }, m);
   return (
     <SharedTooltipTrigger
       render={<span className="inline-flex shrink-0" />}

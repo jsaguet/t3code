@@ -5,6 +5,7 @@ import { resolvePullRequestAuthorFilter } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   PullRequestListEntry,
+  PullRequestMergeQueueEntry,
   PullRequestListProjectError,
   PullRequestListResult,
   ProjectId,
@@ -949,6 +950,8 @@ export interface PullRequestListOverride {
   /** Set when the host reported this state, so a newer row can outrank it. */
   readonly fromReply?: true;
   readonly observedAt?: number;
+  /** A merge on a queue-required branch enqueues rather than merges. */
+  readonly mergeQueue?: PullRequestMergeQueueEntry;
 }
 
 export function pullRequestOverrideAfterAction(
@@ -959,10 +962,11 @@ export function pullRequestOverrideAfterAction(
   reply?: PullRequestSummary,
 ): PullRequestListOverride | null {
   if (reply !== undefined) {
-    const { state, isDraft, updatedAt, observedAt } = reply;
+    const { state, isDraft, updatedAt, observedAt, mergeQueue } = reply;
     return {
       state,
       ...(isDraft === undefined ? {} : { isDraft }),
+      ...(mergeQueue === undefined ? {} : { mergeQueue }),
       updatedAt,
       ...(observedAt === undefined ? {} : { observedAt }),
       fromReply: true,
@@ -1077,7 +1081,7 @@ export function pullRequestHostActions(
 }
 
 export function pullRequestQuickActions(
-  entry: Pick<EnvironmentPullRequestEntry, "state" | "isDraft">,
+  entry: Pick<EnvironmentPullRequestEntry, "state" | "isDraft" | "mergeQueue">,
   hostActions: ReadonlySet<PullRequestAction>,
 ): ReadonlyArray<PullRequestQuickAction> {
   const forState: ReadonlyArray<PullRequestQuickAction> =
@@ -1087,7 +1091,10 @@ export function pullRequestQuickActions(
         ? ["reopen"]
         : entry.isDraft
           ? ["close", "ready"]
-          : ["close", "merge"];
+          : // A queued pull request merges when the queue reaches it.
+            entry.mergeQueue !== undefined
+            ? ["close"]
+            : ["close", "merge"];
   return forState.filter((action) => hostActions.has(action));
 }
 

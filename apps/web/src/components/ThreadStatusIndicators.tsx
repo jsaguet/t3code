@@ -77,7 +77,7 @@ import {
   PullRequestGlyph,
   type PullRequestGlyphIcon,
 } from "./pullRequest/pullRequestIcons";
-import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
+import { mergeQueueLabel, resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
 import { ThreadDetailsIssueRows } from "./chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "./issue/issuePresentation";
 import { useSidebarLinkedIssueState } from "../state/issues";
@@ -870,7 +870,11 @@ function LinkedPullRequestMiniListItem({
       presentation={
         pr === null
           ? null
-          : resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft ?? false })
+          : resolvePullRequestState({
+              state: pr.state,
+              isDraft: pr.isDraft ?? false,
+              mergeQueue: pr.mergeQueue,
+            })
       }
       depth={line.depth}
       onOpenPullRequest={onOpenPullRequest}
@@ -947,13 +951,29 @@ export function prStatusIndicator(
 ): PrStatusIndicator | null {
   if (!pr) return null;
   const term = changeRequestTermKind(sourceControlClients.get(provider?.kind).changeRequest);
-  const state = resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft === true }, resolve);
-  const { label, tooltipLead } = prStatusLabels(
+  const state = resolvePullRequestState(
+    { state: pr.state, isDraft: pr.isDraft === true, mergeQueue: pr.mergeQueue },
+    resolve,
+  );
+  const labels = prStatusLabels(
     pr.state === "open" && pr.isDraft === true ? "draft" : pr.state,
     term,
     pr.number,
     resolve,
   );
+  // A queued pull request merges when the queue reaches it; say where it waits instead of "open".
+  const queue = pr.state === "open" && pr.isDraft !== true ? pr.mergeQueue : undefined;
+  const { label, tooltipLead } =
+    queue === undefined
+      ? labels
+      : {
+          label: resolve(
+            msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} queued`,
+          ),
+          tooltipLead: resolve(
+            msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} #${{ number: pr.number }} - ${{ queue: mergeQueueLabel(queue, resolve) }}`,
+          ),
+        };
   return {
     label,
     colorClass: state.toneClassName,

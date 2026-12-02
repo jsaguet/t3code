@@ -121,7 +121,15 @@ export function PullRequestLinkPreview({
   const state =
     card === null
       ? null
-      : resolvePullRequestState({ state: card.state, isDraft: card.isDraft ?? false }, messages);
+      : resolvePullRequestState(
+          {
+            state: card.state,
+            isDraft: card.isDraft ?? false,
+            // The preview read does not ask about the queue; the shared summary does.
+            mergeQueue: summary?.mergeQueue,
+          },
+          messages,
+        );
   const authorLabel =
     card?.author === null
       ? "ghost"
