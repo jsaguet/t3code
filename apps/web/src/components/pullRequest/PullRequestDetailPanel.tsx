@@ -20,6 +20,7 @@ import {
   type PullRequestAction,
   type PullRequestDetail,
   type PullRequestMergeMethod,
+  type PullRequestMergeQueueEntry,
   type PullRequestListEntry,
   type PullRequestUpdateMethod,
   type PullRequestRef,
@@ -287,6 +288,17 @@ const AUTO_MERGE_LABELS: Record<PullRequestMergeMethod, string> = {
   squash: msg("Auto-merge (squash and merge)"),
   rebase: msg("Auto-merge (rebase and merge)"),
   "fast-forward": msg("Auto-merge (fast-forward merge)"),
+};
+
+const MERGE_QUEUE_LABELS: Record<
+  PullRequestMergeQueueEntry["state"],
+  (position: number) => string | Msg
+> = {
+  queued: (position) => msg`Queued (#${{ position }}, waiting)`,
+  "awaiting-checks": (position) => msg`Queued (#${{ position }}, awaiting checks)`,
+  mergeable: (position) => msg`Queued (#${{ position }}, ready to merge)`,
+  unmergeable: (position) => msg`Queued (#${{ position }}, cannot merge)`,
+  locked: (position) => msg`Queued (#${{ position }}, locked)`,
 };
 
 const UPDATE_BRANCH_REBASE_FAILURE_HINT = msg(
@@ -1485,9 +1497,12 @@ export function PullRequestDetailPanel({
   const conflicting = isPullRequestConflicting(detail);
   const autoMergeArmed = detail?.state === "open" && detail.autoMergeEnabled === true;
   const armedMergeMethod = detail?.autoMergeMethod;
-  const armedAutoMergeLabel = armedMergeMethod
-    ? resolve(AUTO_MERGE_LABELS[armedMergeMethod])
-    : gt`Auto-merge`;
+  const mergeQueue = autoMergeArmed ? detail.mergeQueue : undefined;
+  const armedAutoMergeLabel = mergeQueue
+    ? resolve(MERGE_QUEUE_LABELS[mergeQueue.state](mergeQueue.position))
+    : armedMergeMethod
+      ? resolve(AUTO_MERGE_LABELS[armedMergeMethod])
+      : gt`Auto-merge`;
   const workflowApprovalsRequired =
     detail?.state === "open" ? (detail.workflowApprovalsRequired ?? 0) : 0;
   const freshness = detail === null ? null : resolveBaseFreshness(detail);
@@ -1763,6 +1778,7 @@ export function PullRequestDetailPanel({
                 onActingEnvironmentChange={selectActingEnvironment}
                 can={can}
                 autoMergeArmed={autoMergeArmed}
+                mergeQueued={mergeQueue !== undefined}
                 showsDraftToggle={showsDraftToggle}
                 showsMergeNow={showsMergeNow}
                 showsAutoMerge={showsAutoMerge}
