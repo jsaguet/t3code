@@ -97,6 +97,15 @@ export const PullRequestStackEntry = Schema.Struct({
 })
 export interface PullRequestStackEntry extends Schema.Struct.Type<typeof PullRequestStackEntry.fields> {}
 
+/** Entries in a MergeQueue */
+export const MergeQueueEntry = Schema.Struct({
+  /** The state of this entry in the queue */
+  state: GraphQL.enumLiterals(Shared.MergeQueueEntryState.literals),
+  /** The position of this entry in the queue */
+  position: Shared.Int
+})
+export interface MergeQueueEntry extends Schema.Struct.Type<typeof MergeQueueEntry.fields> {}
+
 /** A repository pull request. */
 export const PullRequestSummaryRepositoryPullRequestPullRequest = Schema.Struct({
   /** Identifies the pull request number. */
@@ -141,7 +150,11 @@ export const PullRequestSummaryRepositoryPullRequestPullRequest = Schema.Struct(
   /** The stack this Pull Request belongs to, or null if it is not part of a stack */
   stack: Schema.optionalKey(Schema.NullOr(PullRequestStack)),
   /** The stack entry for this Pull Request, or null if it is not part of a stack */
-  stackEntry: Schema.optionalKey(Schema.NullOr(PullRequestStackEntry))
+  stackEntry: Schema.optionalKey(Schema.NullOr(PullRequestStackEntry)),
+  /** Indicates whether the pull request is in a merge queue */
+  isInMergeQueue: Schema.optionalKey(Schema.Boolean),
+  /** The merge queue entry of the pull request in the base branch's merge queue */
+  mergeQueueEntry: Schema.optionalKey(Schema.NullOr(MergeQueueEntry))
 })
 export interface PullRequestSummaryRepositoryPullRequestPullRequest extends Schema.Struct.Type<typeof PullRequestSummaryRepositoryPullRequestPullRequest.fields> {}
 
@@ -159,10 +172,11 @@ export const PullRequestSummary = GraphQL.query("PullRequestSummary", {
       { name: "owner", body: "String!" },
       { name: "name", body: "String!" },
       { name: "number", body: "Int!" },
-      { name: "stacks", body: "Boolean!" }
+      { name: "stacks", body: "Boolean!" },
+      { name: "mergeQueue", body: "Boolean!" }
     ],
     selections: [
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){number title url state isDraft mergeable reviewDecision additions deletions changedFiles updatedAt mergedAt closedAt headRefName baseRefName author{__typename login avatarUrl...on User{name}}latestReviews(first:20){nodes{state isMinimized author{__typename login}}}commits(last:1){nodes{commit{statusCheckRollup{state}}}}stack@include(if:$", "stacks", "){number size baseRefName}stackEntry@include(if:$", "stacks", "){position}}}"] }
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){number title url state isDraft mergeable reviewDecision additions deletions changedFiles updatedAt mergedAt closedAt headRefName baseRefName author{__typename login avatarUrl...on User{name}}latestReviews(first:20){nodes{state isMinimized author{__typename login}}}commits(last:1){nodes{commit{statusCheckRollup{state}}}}stack@include(if:$", "stacks", "){number size baseRefName}stackEntry@include(if:$", "stacks", "){position}isInMergeQueue@include(if:$", "mergeQueue", ")mergeQueueEntry@include(if:$", "mergeQueue", "){state position}}}"] }
     ],
     fragments: []
   },
@@ -170,7 +184,8 @@ export const PullRequestSummary = GraphQL.query("PullRequestSummary", {
     owner: Schema.String,
     name: Schema.String,
     number: Shared.Int,
-    stacks: Schema.Boolean
+    stacks: Schema.Boolean,
+    mergeQueue: Schema.Boolean
   },
   result: Schema.Struct({
     /** Lookup a given repository by the owner and repository name. */

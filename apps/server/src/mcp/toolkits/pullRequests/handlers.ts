@@ -728,6 +728,9 @@ const make = Effect.gen(function* () {
       mergeability: detail.mergeability,
       behindBy: detail.behindBy ?? null,
       autoMergeEnabled: detail.autoMergeEnabled ?? null,
+      ...(detail.state === "open" && detail.mergeQueue !== undefined
+        ? { mergeQueue: detail.mergeQueue }
+        : {}),
       checks: checksSummary(detail.checks),
       unresolvedThreads: activity.reviewThreads.filter((thread) => !thread.isResolved).length,
       ...(activity.reviewThreadsTruncated === true ? { unresolvedThreadsTruncated: true } : {}),
@@ -1137,6 +1140,9 @@ const make = Effect.gen(function* () {
             isDraft: entry.isDraft,
             reviewDecision: entry.reviewDecision ?? null,
             checksState: entry.checksState ?? null,
+            ...(entry.state === "open" && entry.mergeQueue !== undefined
+              ? { mergeQueue: entry.mergeQueue }
+              : {}),
             updatedAt: entry.updatedAt,
           })),
           truncated: listed.truncated,
@@ -1416,7 +1422,13 @@ const make = Effect.gen(function* () {
         const after = yield* pullRequests
           .summary({ ...ref, allowStale: false })
           .pipe(Effect.mapError(forgeFailure));
-        return { ...identityOf(target), state: after.state };
+        return {
+          ...identityOf(target),
+          state: after.state,
+          ...(after.state === "open" && after.mergeQueue !== undefined
+            ? { mergeQueue: after.mergeQueue }
+            : {}),
+        };
       }),
     ),
     ci_logs: McpToolAccess.reads((input) =>

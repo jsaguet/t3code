@@ -1923,6 +1923,13 @@ describe("the compact row's single action slot", () => {
     expect(resolveThreadPanelPullRequestAction(openDetail({ state: "merged" }))).toBeNull();
     expect(resolveThreadPanelPullRequestAction(null)).toBeNull();
   });
+
+  it("offers no merge once auto-merge or the merge queue will merge it", () => {
+    expect(resolveThreadPanelPullRequestAction(openDetail({ autoMergeEnabled: true }))).toBeNull();
+    expect(resolveThreadPanelPullRequestAction(openDetail({ autoMergeEnabled: false }))).toBe(
+      "merge",
+    );
+  });
 });
 
 describe("cached pull request detail", () => {

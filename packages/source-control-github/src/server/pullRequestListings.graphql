@@ -8,7 +8,8 @@
 # `additions` and `deletions` are asked for only with `$stats`: measured over twelve repositories
 # at a hundred rows, a search answers in ~4.0s without them and ~7.1s with them, for two numbers at
 # the end of a row. The cross-repository search reads them afterwards, in `PullRequestStats`.
-# `stack` and `stackEntry` exist on github.com only (`$stacks`).
+# `stack` and `stackEntry` exist on github.com only (`$stacks`), and so does merge queue state
+# (`$mergeQueue`).
 fragment PullRequestRow on PullRequest {
   stack @include(if: $stacks) {
     number
@@ -16,6 +17,12 @@ fragment PullRequestRow on PullRequest {
     baseRefName
   }
   stackEntry @include(if: $stacks) {
+    position
+  }
+  # `gh pr merge` and GitHub's merge button enqueue a pull request without an auto-merge request.
+  isInMergeQueue @include(if: $mergeQueue)
+  mergeQueueEntry @include(if: $mergeQueue) {
+    state
     position
   }
   number
@@ -92,6 +99,7 @@ query PullRequestSearch(
   $after: String
   $stacks: Boolean!
   $stats: Boolean!
+  $mergeQueue: Boolean!
 ) {
   search(query: $q, type: ISSUE, first: $first, after: $after) {
     pageInfo {
@@ -114,6 +122,7 @@ query PullRequestList(
   $after: String
   $stacks: Boolean!
   $stats: Boolean!
+  $mergeQueue: Boolean!
 ) {
   repository(owner: $owner, name: $name) {
     pullRequests(

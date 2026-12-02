@@ -2,7 +2,10 @@ import { SourceControlProviderKind } from "@t3tools/contracts";
 import { ProjectId, type PullRequestSummary, type VcsStatusResult } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
+import { pullRequestDetailToVcsStatus } from "@t3tools/client-runtime/state/pull-requests";
+
 import {
+  prStatusIndicator,
   resolveDisplayedThreadPr,
   resolveDisplayedThreadPrProvider,
 } from "./ThreadStatusIndicators";
@@ -155,5 +158,31 @@ describe("resolveDisplayedThreadPr", () => {
         gitStatus: status({ refName: "main", pr: mainPr }),
       }),
     ).toBeNull();
+  });
+});
+
+describe("prStatusIndicator", () => {
+  const github = {
+    kind: SourceControlProviderKind.make("github"),
+    name: "GitHub",
+    baseUrl: "",
+  };
+  const mergeQueue = { state: "awaiting-checks", position: 2 } as const;
+
+  it("says where a thread's pull request waits in the merge queue", () => {
+    const summary = { ...pullRequestSummary("open", "2026-07-02T00:00:00Z"), mergeQueue };
+    const indicator = prStatusIndicator(pullRequestDetailToVcsStatus(summary), github);
+    expect(indicator).toMatchObject({
+      label: "PR queued",
+      tooltipLead: "PR #42 - Queued (#2, awaiting checks)",
+      colorClass: "text-warning",
+    });
+  });
+
+  it("drops the queue once the pull request is no longer open", () => {
+    const summary = { ...pullRequestSummary("merged", "2026-07-02T00:00:00Z"), mergeQueue };
+    expect(prStatusIndicator(pullRequestDetailToVcsStatus(summary), github)?.label).toBe(
+      "PR merged",
+    );
   });
 });

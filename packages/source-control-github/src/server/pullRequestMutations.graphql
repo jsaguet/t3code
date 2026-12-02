@@ -24,6 +24,10 @@ fragment PullRequestActionSummary on PullRequest {
     mergeMethod
   }
   isInMergeQueue
+  mergeQueueEntry {
+    state
+    position
+  }
 }
 
 mutation AddReviewThreadReply($threadId: ID!, $body: String!) {

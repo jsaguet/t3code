@@ -828,7 +828,12 @@ describe("pull request list overrides", () => {
   });
 
   it("shows a reply's queued merge as open and never un-merges a merged row", () => {
-    const reply = { state: "open", updatedAt: "2026-07-03T00:00:00Z", observedAt: 300 } as const;
+    const reply = {
+      state: "open",
+      updatedAt: "2026-07-03T00:00:00Z",
+      observedAt: 300,
+      mergeQueue: { state: "queued", position: 4 },
+    } as const;
     const override = pullRequestOverrideAfterAction(
       entry(1, "open"),
       "merge",
@@ -838,7 +843,12 @@ describe("pull request list overrides", () => {
     )!;
     const overrides = new Map([["#1", override]]);
     expect(applyPullRequestOverrides([entry(1, "open")], overrides, key, "open")).toMatchObject([
-      { state: "open", updatedAt: reply.updatedAt, observedAt: 300 },
+      {
+        state: "open",
+        updatedAt: reply.updatedAt,
+        observedAt: 300,
+        mergeQueue: { state: "queued", position: 4 },
+      },
     ]);
     expect(
       applyPullRequestOverrides([entry(1, "merged")], overrides, key, "all").map(
@@ -925,6 +935,12 @@ describe("pull request quick actions", () => {
       provider: SourceControlProviderKind.make("gitlab"),
     });
     expect(pullRequestQuickActions({ state: "open", isDraft: false }, gitlab)).toEqual([]);
+    expect(
+      pullRequestQuickActions(
+        { state: "open", isDraft: false, mergeQueue: { state: "awaiting-checks", position: 1 } },
+        github,
+      ),
+    ).toEqual(["close"]);
   });
 });
 

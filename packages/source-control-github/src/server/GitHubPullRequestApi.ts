@@ -1915,7 +1915,11 @@ export const make = Effect.gen(function* () {
         });
       }
       const result = yield* GraphQLResolver.request(
-        { ...lookup, stacks: input.host.toLowerCase() === "github.com" },
+        {
+          ...lookup,
+          stacks: input.host.toLowerCase() === "github.com",
+          mergeQueue: input.host.toLowerCase() === "github.com",
+        },
         summaryResolver,
       );
       const pullRequest = result.repository?.pullRequest;
@@ -2017,6 +2021,7 @@ export const make = Effect.gen(function* () {
                   // Stack badges come from their own batched read below, for the rows that stay.
                   stacks: false,
                   stats: true,
+                  mergeQueue: stacks,
                 })
                 .pipe(Effect.map((result) => toPage(toPullRequestRows(result.search))))
             : client
@@ -2028,6 +2033,7 @@ export const make = Effect.gen(function* () {
                   after,
                   stacks: false,
                   stats: true,
+                  mergeQueue: stacks,
                 })
                 .pipe(
                   Effect.map((result) =>
@@ -2152,7 +2158,14 @@ export const make = Effect.gen(function* () {
         Math.min(input.limit + 1, PULL_REQUEST_SEARCH_MAX_ROWS) + seenAt.size,
         (after, rows) =>
           client
-            .PullRequestSearch({ q: query, first: pageRows(rows), after, stacks, stats: false })
+            .PullRequestSearch({
+              q: query,
+              first: pageRows(rows),
+              after,
+              stacks,
+              stats: false,
+              mergeQueue: stacks,
+            })
             .pipe(
               graphql({ ...input, operation: "searchPullRequests" }),
               Effect.map(({ search }) => {
@@ -2771,16 +2784,37 @@ export const make = Effect.gen(function* () {
         const stackNumber = input.stackNumber;
         const target = { ...input, operation: "runPullRequestAction" };
         // A stack auto-merge request sits on the layer it was armed on and covers those below.
+        // A layer enqueued directly has no request to disable; it leaves only by being dequeued.
         if (input.action === "disable-auto-merge")
-          return pullRequestNodeId(target).pipe(
-            Effect.flatMap((pullRequestId) =>
-              actionSummary(
-                client
-                  .DisableStackAutoMerge({ pullRequestId })
-                  .pipe(Effect.map((result) => result.disablePullRequestAutoMerge?.pullRequest)),
-              ).pipe(graphql(target)),
-            ),
-          );
+          return Effect.gen(function* () {
+            const { owner, name } = parseRepositorySelector(input.repository);
+            const state = yield* client
+              .PullRequestActionState({
+                owner,
+                name,
+                number: input.number,
+                headRef: `refs/pull/${input.number}/head`,
+              })
+              .pipe(
+                toleratingMissingPullRef(decodePullRequestActionState),
+                graphql({ ...target, allowReserve: true }),
+                Effect.map((result) => result.repository?.pullRequest ?? null),
+                Effect.flatMap(found(target)),
+              );
+            return yield* actionSummary(
+              state.isInMergeQueue
+                ? client
+                    .DequeuePullRequest({ pullRequestId: state.id })
+                    .pipe(
+                      Effect.map(
+                        (result) => result.dequeuePullRequest?.mergeQueueEntry?.pullRequest,
+                      ),
+                    )
+                : client
+                    .DisableStackAutoMerge({ pullRequestId: state.id })
+                    .pipe(Effect.map((result) => result.disablePullRequestAutoMerge?.pullRequest)),
+            ).pipe(graphql(target));
+          });
         const stackAction = (action: typeof input.action) =>
           runGitHubStackAction({ ...input, action, stackNumber }).pipe(
             Effect.provideService(GitHubRest.GitHubRest, api),
