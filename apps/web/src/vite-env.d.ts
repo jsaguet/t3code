@@ -16,6 +16,12 @@ interface ImportMetaEnv {
   readonly VITE_RELAY_OTLP_TRACES_TOKEN: string;
   readonly T3CODE_DESKTOP_UPDATE_REPOSITORY: string;
   readonly APP_VERSION: string;
+  /** Baked by the T3 Code (Queued) fork's sync.sh; absent from every other build. */
+  readonly VITE_T3CODE_QUEUED_ROLE?: string;
+  readonly VITE_T3CODE_QUEUED_BASE_TAG?: string;
+  readonly VITE_T3CODE_QUEUED_COMMIT?: string;
+  readonly VITE_T3CODE_QUEUED_FORK_REPOSITORY?: string;
+  readonly VITE_T3CODE_QUEUED_TOOLS_DIR?: string;
 }
 
 interface ImportMeta {
