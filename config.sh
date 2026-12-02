@@ -89,3 +89,17 @@ publish_fork() {
     -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$FORK_TOKEN"; }; f' \
     push "$@" --force-with-lease fork "$FORK_BRANCH"
 }
+
+# True when this script runs inside T3 Code (its terminal or an agent). install.sh quits T3 Code,
+# which ends every process it started, so installing from there would stop halfway.
+inside_t3code() {
+  local pid=$$ command
+  while [ -n "$pid" ] && [ "$pid" -gt 1 ]; do
+    command="$(/bin/ps -o command= -p "$pid" 2>/dev/null)" || return 1
+    case "$command" in
+      "$OFFICIAL_APP/Contents/"* | "$INSTALLED_APP/Contents/"*) return 0 ;;
+    esac
+    pid="$(/bin/ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')"
+  done
+  return 1
+}

@@ -8,6 +8,10 @@
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
+if inside_t3code; then
+  echo "Run this from Terminal, outside T3 Code: installing quits T3 Code, which would stop it halfway." >&2
+  exit 1
+fi
 [ -d "$STAGED_APP" ] || { echo "Nothing staged. Run ./sync.sh first." >&2; exit 1; }
 staged_version="$(app_version "$STAGED_APP")"
 echo "Staged build: $staged_version"

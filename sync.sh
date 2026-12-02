@@ -116,7 +116,8 @@ if ! $skip_checks; then
   (cd apps/web && vp test run src/components/ThreadStatusIndicators.test.ts \
     src/components/pullRequest/pullRequestPresentation.test.ts \
     src/components/pullRequest/pullRequestDetail.logic.test.ts \
-    src/components/pullRequest/pullRequestList.logic.test.ts)
+    src/components/pullRequest/pullRequestList.logic.test.ts \
+    src/components/sidebar/queuedForkUpdate.logic.test.ts)
   for pkg in packages/contracts packages/source-control-core packages/source-control-github \
     packages/client-runtime apps/server apps/web; do
     echo "typecheck $pkg"
@@ -148,6 +149,16 @@ if ! command -v cargo >/dev/null; then
   export T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR=true
 fi
 
+# What the app's update button checks against (QueuedForkUpdate.tsx): the maintainer hears about
+# newer nightlies, a follower about newer published builds, and both get this Mac's update.sh.
+commit="$(git rev-parse HEAD)"
+fork_repository="${FORK_URL#https://github.com/}"
+export VITE_T3CODE_QUEUED_ROLE="$ROLE"
+export VITE_T3CODE_QUEUED_BASE_TAG="$tag"
+export VITE_T3CODE_QUEUED_COMMIT="$commit"
+export VITE_T3CODE_QUEUED_FORK_REPOSITORY="${fork_repository%.git}"
+export VITE_T3CODE_QUEUED_TOOLS_DIR="$TOOLS_DIR"
+
 mkdir -p "$TOOLS_DIR/build"
 out_dir="$(mktemp -d "$TOOLS_DIR/build/.out.XXXXXX")"
 T3CODE_TELEMETRY_CHANNEL=dev vp run build:desktop
@@ -160,6 +171,10 @@ built_app="$(find "$out_dir" -maxdepth 3 -name '*.app' -type d | head -1)"
 [ -n "$built_app" ] || die "No .app found in $out_dir."
 [ ! -e "$built_app/Contents/Resources/app-update.yml" ] ||
   die "The build has an update feed (app-update.yml); refusing to stage a self-updating app."
+# A build that missed the values above (a cached web bundle, say) would never, or always, ask
+# for a rebuild.
+LC_ALL=C grep -aqF "$commit" "$built_app/Contents/Resources/app.asar" ||
+  die "The build doesn't carry commit $commit for its update button; rebuild without caches."
 
 rm -rf "$STAGED_APP"
 /usr/bin/ditto "$built_app" "$STAGED_APP"

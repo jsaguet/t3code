@@ -1,10 +1,11 @@
 # T3 Code (Queued)
 
-An unofficial T3 Code build that understands GitHub's merge queue, until the official app does. It is the latest T3 Code nightly plus three commits on the [`queued`](https://github.com/jsaguet/t3code/tree/queued) branch of this fork:
+An unofficial T3 Code build that understands GitHub's merge queue, until the official app does. It is the latest T3 Code nightly plus four commits on the [`queued`](https://github.com/jsaguet/t3code/tree/queued) branch of this fork:
 
-1. Upstream PR [34085](https://github.com/pingdotgg/t3code/pull/34085): the PR detail page shows "Queued (#n, state)", and its menu offers "Remove from queue".
-2. Upstream PR [42599](https://github.com/pingdotgg/t3code/pull/42599): on a repository that disallows auto-merge, Merge adds the PR to the merge queue instead of failing.
-3. This fork's own commit, which shows the queue everywhere else:
+1. This fork's update signal: the sidebar's update button lights up when there is something to rebuild, and its popover gives the command to run.
+2. Upstream PR [34085](https://github.com/pingdotgg/t3code/pull/34085): the PR detail page shows "Queued (#n, state)", and its menu offers "Remove from queue".
+3. Upstream PR [42599](https://github.com/pingdotgg/t3code/pull/42599): on a repository that disallows auto-merge, Merge adds the PR to the merge queue instead of failing.
+4. This fork's own commit, which shows the queue everywhere else:
    - the queued icon in place of the open icon on PR list rows, Linked Items rows, the thread's PR mini list, the right-panel PR tab and PR hover cards;
    - "PR queued" in thread headers and the sidebar;
    - no Merge quick action on a queued row;
@@ -26,24 +27,22 @@ You need:
 ```sh
 git clone -b queued-tools --single-branch https://github.com/jsaguet/t3code.git ~/t3code-queued
 cd ~/t3code-queued
-./sync.sh                   # clones T3 Code into ./t3code, checks and builds the app into ./build
-./install.sh                # quits T3 Code, backs up ~/.t3/userdata, installs and opens T3 Code (Queued)
-./enable-nightly-check.sh   # optional: a notification when a new build is published
+./update.sh   # clones T3 Code into ./t3code, checks and builds the app, then installs it
 ```
 
-`sync.sh` doesn't touch your installed app, so you can run it while you work. Run `install.sh` when you can quit T3 Code, because running agents stop.
+Run it from Terminal, not from a terminal or agent inside T3 Code: installing quits T3 Code (it asks first), which would stop the script halfway. The build takes about 10 minutes the first time and doesn't touch your installed app; running agents stop only when you confirm the install.
 
 ## Rules
 
 - **Run only one of the two apps at a time.** T3 Code (Nightly) and T3 Code (Queued) share `~/.t3/userdata`.
 - **Rebuild before you reopen Queued if Nightly has run since.** Nightly updates itself, and a newer version may have migrated `~/.t3/userdata`. Opening an older Queued build on that data can break it. Run `./sync.sh` and `./install.sh` first.
-- **Update it yourself.** When notified (or whenever you like), run `./sync.sh`, then `./install.sh`.
+- **Update it yourself.** When the update button in the sidebar lights up, click it: it says what's new and gives the `update.sh` command to copy. Run it from Terminal.
 - **Expect permission prompts.** macOS may ask again for keychain or other permissions after an install, because each build is signed on your Mac only.
 
 ## Going back
 
 - To use the official app again, quit T3 Code (Queued) and open T3 Code (Nightly).
-- To stop for good, also delete `/Applications/T3 Code (Queued).app` and run `./enable-nightly-check.sh --disable`.
+- To stop for good, also delete `/Applications/T3 Code (Queued).app`.
 - If your data breaks, quit T3 Code and restore the snapshot `install.sh` took:
 
   ```sh
@@ -57,10 +56,9 @@ cd ~/t3code-queued
 
 | Script | What it does |
 | --- | --- |
+| `update.sh [--skip-checks]` | Updates these scripts (`git pull`), then runs `sync.sh` and `install.sh`. |
 | `sync.sh [--skip-checks]` | Fetches the published `queued` branch into `./t3code`, runs its tests and typechecks, and builds `build/T3 Code (Queued).app`. It refuses a build that has an update feed. |
 | `install.sh [--yes]` | Quits T3 Code, snapshots `~/.t3/userdata` into `~/.t3/userdata-backups`, installs the staged app to `/Applications/T3 Code (Queued).app` and opens it. |
-| `check-nightly.sh [--verbose]` | Notifies once when a new build of the branch is published. It never downloads anything. |
-| `enable-nightly-check.sh [--disable]` | Turns the hourly check on or off (a launchd agent). |
 
 ## Maintaining the fork
 
@@ -72,7 +70,7 @@ REPO_DIR="$HOME/IdeaProjects/t3code"   # an existing clone of pingdotgg/t3code w
 FORK_PUSH_ACCOUNT=jsaguet              # the gh account that owns the fork
 ```
 
-For the maintainer, `check-nightly.sh` notifies when a new nightly is out, and when a carried PR ships upstream or is closed (it needs `gh`). `sync.sh [tag]` then:
+On the maintainer's build, the update button lights up when a newer nightly is out. `sync.sh [tag]` (or `update.sh`) then:
 
 1. rebases `queued` onto the latest nightly (or `tag`), dropping the commit of a carried PR that shipped in it (commits name their PR in a `Carried-PR:` line);
 2. regenerates the GraphQL types and folds them into the last commit;
