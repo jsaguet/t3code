@@ -89,6 +89,7 @@ export interface PullRequestProviderFailure {
 
 export interface ProviderChangeRequest {
   readonly stack?: PullRequestStackMembership;
+  readonly mergeQueue?: PullRequestMergeQueueEntry;
   readonly number: number;
   readonly title: string;
   readonly url: string;
@@ -139,6 +140,7 @@ export interface ProviderChangeRequestSummary {
   /** Absent means the read did not report auto-merge state, not that it is off. */
   readonly autoMergeEnabled?: boolean | undefined;
   readonly autoMergeMethod?: PullRequestMergeMethod | undefined;
+  readonly mergeQueue?: PullRequestMergeQueueEntry;
 }
 
 export interface ProviderChangeRequestStackLayer {
@@ -284,6 +286,7 @@ export interface ProviderChangeRequestDetail extends ProviderChangeRequest {
   readonly autoMergeEnabled?: boolean;
   readonly autoMergeMethod?: PullRequestMergeMethod;
   readonly mergeQueue?: PullRequestMergeQueueEntry;
+  readonly mergeQueueRequired?: boolean;
   readonly workflowApprovalsRequired?: number;
   readonly mergeQueueRemoval?: PullRequestMergeQueueRemoval;
 }

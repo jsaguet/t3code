@@ -355,6 +355,8 @@ export function buildReviewSubmission(input: {
 
 export interface GitHubPullRequestListItem {
   readonly stack?: PullRequestStackMembership;
+  /** Present while the pull request waits in GitHub's merge queue. */
+  readonly mergeQueue?: PullRequestMergeQueueEntry;
   readonly number: number;
   readonly title: string;
   readonly url: string;
@@ -388,6 +390,7 @@ export interface GitHubPullRequestDetail extends GitHubPullRequestListItem {
   readonly autoMergeEnabled?: boolean;
   readonly autoMergeMethod?: PullRequestMergeMethod;
   readonly mergeQueue?: PullRequestMergeQueueEntry;
+  readonly mergeQueueRequired?: boolean;
 }
 
 export interface GitHubWorkflowRunApproval {
@@ -526,11 +529,21 @@ interface MergeQueueEntryFields {
   readonly position: number;
 }
 
+/** A queue entry only while GitHub also says the pull request is in the queue. */
+function toMergeQueue(raw: {
+  readonly isInMergeQueue?: boolean | null | undefined;
+  readonly mergeQueueEntry?: MergeQueueEntryFields | null | undefined;
+}): PullRequestMergeQueueEntry | undefined {
+  const entry = raw.isInMergeQueue === true ? raw.mergeQueueEntry : null;
+  return entry ? { state: MERGE_QUEUE_STATES[entry.state], position: entry.position } : undefined;
+}
+
 export function toPullRequestActionSummary(
   raw: PullRequestActionSummary | null | undefined,
 ): ProviderChangeRequestSummary | undefined {
   if (raw == null) return undefined;
   const autoMergeMethod = toMergeMethod(raw.autoMergeRequest?.mergeMethod);
+  const mergeQueue = toMergeQueue(raw);
   return {
     number: raw.number,
     title: raw.title,
@@ -547,6 +560,7 @@ export function toPullRequestActionSummary(
     // `gh pr merge` and GitHub's merge button enqueue a ready pull request without a request.
     autoMergeEnabled: raw.autoMergeRequest !== null || raw.isInMergeQueue,
     ...(autoMergeMethod === undefined ? {} : { autoMergeMethod }),
+    ...(mergeQueue === undefined ? {} : { mergeQueue }),
   };
 }
 
@@ -843,14 +857,12 @@ interface DetailFields extends ListItemFields {
     | undefined;
   readonly isInMergeQueue?: boolean | undefined;
   readonly mergeQueueEntry?: MergeQueueEntryFields | null | undefined;
+  readonly isMergeQueueEnabled?: boolean | undefined;
 }
 
 function toDetail(raw: DetailFields): GitHubPullRequestDetail {
   const autoMergeMethod = toMergeMethod(raw.autoMergeRequest?.mergeMethod);
-  const entry = raw.isInMergeQueue ? raw.mergeQueueEntry : null;
-  const mergeQueue: PullRequestMergeQueueEntry | undefined = entry
-    ? { state: MERGE_QUEUE_STATES[entry.state], position: entry.position }
-    : undefined;
+  const mergeQueue = toMergeQueue(raw);
   return {
     ...toListItem(raw),
     ...(typeof raw.isCrossRepository === "boolean"
@@ -868,6 +880,7 @@ function toDetail(raw: DetailFields): GitHubPullRequestDetail {
       : { autoMergeEnabled: raw.autoMergeRequest !== null || raw.isInMergeQueue === true }),
     ...(autoMergeMethod === undefined ? {} : { autoMergeMethod }),
     ...(mergeQueue === undefined ? {} : { mergeQueue }),
+    ...(raw.isMergeQueueEnabled === true ? { mergeQueueRequired: true } : {}),
   };
 }
 
@@ -929,6 +942,7 @@ function toRow(
   if (!Exit.isSuccess(decodedNode)) return null;
   const node = decodedNode.value;
   const stack = toStackMembership(node);
+  const mergeQueue = toMergeQueue(node);
   const reviewRequests = nodesOf(node.reviewRequests).flatMap(
     (request): ReadonlyArray<ReviewRequestFields> => {
       const reviewer = request.requestedReviewer;
@@ -949,6 +963,7 @@ function toRow(
         statusCheckRollup: rollupStates(node.commits),
       }),
       ...(stack === undefined ? {} : { stack }),
+      ...(mergeQueue === undefined ? {} : { mergeQueue }),
     },
     repository: trimmed(node.repository.nameWithOwner),
   };
@@ -1023,9 +1038,11 @@ export interface GitHubPullRequestSummary {
   readonly mergeability: PullRequestMergeability;
   /** Null means no stack; absent means not requested. */
   readonly stack?: PullRequestStackMembership | null;
+  readonly mergeQueue?: PullRequestMergeQueueEntry;
 }
 
 export function toPullRequestSummary(pr: SummarizedPullRequest): GitHubPullRequestSummary {
+  const mergeQueue = toMergeQueue(pr);
   return {
     number: pr.number,
     title: pr.title,
@@ -1045,6 +1062,7 @@ export function toPullRequestSummary(pr: SummarizedPullRequest): GitHubPullReque
     checksState: rollupChecksState(rollupStates(pr.commits)),
     mergeability: toMergeability(pr.mergeable),
     ...(pr.stack === undefined ? {} : { stack: toStackMembership(pr) ?? null }),
+    ...(mergeQueue === undefined ? {} : { mergeQueue }),
   };
 }
 

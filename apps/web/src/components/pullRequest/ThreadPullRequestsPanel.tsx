@@ -143,6 +143,8 @@ function LinkRowImpl({
   const open = status === null || status.state === "open";
   const { checksState, reviewDecision, additions, deletions, author, updatedAt } =
     linkedPullRequestRowDetails(summary, snapshot);
+  // Only a live summary knows the queue; the saved snapshot does not carry it.
+  const mergeQueue = summary?.state === "open" ? summary.mergeQueue : undefined;
   const watching = link.watch !== undefined;
   const linkHost =
     sourceControlClients.findByChangeRequestUrl(link.url) ?? UNKNOWN_SOURCE_CONTROL_CLIENT;
@@ -156,6 +158,7 @@ function LinkRowImpl({
           state: status.state,
           isDraft,
           ...(link.stack === null ? {} : { stack: link.stack }),
+          ...(mergeQueue === undefined ? {} : { mergeQueue }),
         }
       : null;
   const hasQuickActions =
@@ -189,6 +192,7 @@ function LinkRowImpl({
         <PullRequestRowGlyph
           state={status.state}
           isDraft={isDraft}
+          mergeQueue={mergeQueue}
           mergeability={status.mergeability ?? snapshot?.mergeability}
           baseBranch={status.baseBranch}
         />

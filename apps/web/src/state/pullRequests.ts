@@ -104,6 +104,7 @@ export function pullRequestListEntryToSummary(entry: PullRequestListEntry): Pull
     ...(entry.observedAt === undefined ? {} : { observedAt: entry.observedAt }),
     author: entry.author,
     ...(entry.reviewDecision === undefined ? {} : { reviewDecision: entry.reviewDecision }),
+    ...(entry.mergeQueue === undefined ? {} : { mergeQueue: entry.mergeQueue }),
     ...(entry.checksState === undefined ? {} : { checksState: entry.checksState }),
     mergeability: entry.mergeability,
   };

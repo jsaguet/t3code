@@ -4,6 +4,7 @@ import type {
   ProjectId,
   PullRequestAction,
   PullRequestListEntry,
+  PullRequestSummary,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -27,6 +28,7 @@ import {
   rankPullRequestsByMergeReadiness,
   type EnvironmentPullRequestEntry,
   applyPullRequestOverrides,
+  pullRequestOverrideAfterAction,
   settlePullRequestOverrides,
 } from "./pullRequestList.logic";
 import { pullRequestGroups } from "./pullRequestListGroups.logic";
@@ -418,6 +420,36 @@ describe("pull request list overrides", () => {
     ]);
     expect(applyPullRequestOverrides(rows, new Map(), key, "open")).toBe(rows);
   });
+
+  it("shows a reply's queued merge as open and never un-merges a merged row", () => {
+    const reply = {
+      state: "open",
+      updatedAt: "2026-07-03T00:00:00Z",
+      observedAt: 300,
+      mergeQueue: { state: "queued", position: 4 },
+    } as const;
+    const override = pullRequestOverrideAfterAction(
+      entry(1, "open"),
+      "merge",
+      new Date(900),
+      1,
+      reply as unknown as PullRequestSummary,
+    )!;
+    const overrides = new Map([["#1", override]]);
+    expect(applyPullRequestOverrides([entry(1, "open")], overrides, key, "open")).toMatchObject([
+      {
+        state: "open",
+        updatedAt: reply.updatedAt,
+        observedAt: 300,
+        mergeQueue: { state: "queued", position: 4 },
+      },
+    ]);
+    expect(
+      applyPullRequestOverrides([entry(1, "merged")], overrides, key, "all").map(
+        (row) => row.state,
+      ),
+    ).toEqual(["merged"]);
+  });
 });
 
 describe("pull request list override settlement", () => {
@@ -477,6 +509,12 @@ describe("pull request quick actions", () => {
       provider: SourceControlProviderKind.make("gitlab"),
     });
     expect(pullRequestQuickActions({ state: "open", isDraft: false }, gitlab)).toEqual([]);
+    expect(
+      pullRequestQuickActions(
+        { state: "open", isDraft: false, mergeQueue: { state: "awaiting-checks", position: 1 } },
+        github,
+      ),
+    ).toEqual(["close"]);
   });
 });
 

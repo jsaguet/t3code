@@ -1,4 +1,5 @@
 import {
+  ClockIcon,
   GitMergeIcon,
   GitPullRequestArrowIcon,
   GitPullRequestClosedIcon,
@@ -18,6 +19,7 @@ export const PullRequestGlyph = {
   draft: GitPullRequestDraftIcon,
   closed: GitPullRequestClosedIcon,
   merged: GitMergeIcon,
+  queued: ClockIcon,
   conflicting: TriangleAlertIcon,
   stack: LayersIcon,
   link: Link2Icon,

@@ -237,8 +237,11 @@ function withEdit<T extends object>(
     changed.length === 0
       ? held
       : { ...held, ...Object.fromEntries(changed.map((field) => [field, edit[field]])) };
-  if (edit.autoMergeEnabled === false && next.autoMergeMethod !== undefined) {
-    const { autoMergeMethod: _disarmed, ...withoutAutoMerge } = next;
+  if (
+    edit.autoMergeEnabled === false &&
+    (next.autoMergeMethod !== undefined || next.mergeQueue !== undefined)
+  ) {
+    const { autoMergeMethod: _disarmed, mergeQueue: _dequeued, ...withoutAutoMerge } = next;
     next = withoutAutoMerge;
   }
   return next as T;
@@ -502,6 +505,18 @@ export function applyPullRequestSummaryEdits(
   );
 }
 
+/**
+ * A reply that reports auto-merge also says whether the pull request waits in the merge queue:
+ * it carries the entry while queued and leaves it out once dequeued or merged.
+ */
+function withReplyMergeQueue<T extends object>(value: T, reply: PullRequestSummary): T {
+  if (reply.autoMergeEnabled === undefined) return value;
+  if (reply.mergeQueue !== undefined) return { ...value, mergeQueue: reply.mergeQueue };
+  if (!("mergeQueue" in value)) return value;
+  const { mergeQueue: _left, ...rest } = value as T & { readonly mergeQueue?: unknown };
+  return rest as T;
+}
+
 function pickDefined<T extends object, K extends keyof T>(
   source: T,
   keys: ReadonlyArray<K>,
@@ -568,7 +583,8 @@ export function patchPullRequestListEntries<Entry extends PullRequestListEntry>(
         "updatedAt",
       ]),
     };
-    return listKeeps(input, next, pending) ? [next] : [];
+    const queued = withReplyMergeQueue(next, reply);
+    return listKeeps(input, queued, pending) ? [queued] : [];
   });
   if (!found) {
     return input.cursors === undefined && listAccepts(input, reply.state, reply.isDraft)
@@ -820,14 +836,17 @@ export function createLinkedPullRequestSummaryAtomFamily<R, E>(
       patch: (_input, value, _reference, reply) =>
         isStalePullRequestReply(value, reply)
           ? value
-          : {
-              ...value,
-              ...reply,
-              projectId: value.projectId,
-              repository: value.repository,
-              number: value.number,
-              ...(value.observedAt === undefined ? {} : { observedAt: value.observedAt }),
-            },
+          : withReplyMergeQueue(
+              {
+                ...value,
+                ...reply,
+                projectId: value.projectId,
+                repository: value.repository,
+                number: value.number,
+                ...(value.observedAt === undefined ? {} : { observedAt: value.observedAt }),
+              },
+              reply,
+            ),
       edit: (_input, value, edits) =>
         edits.reduce(
           (current, edit) =>
@@ -895,6 +914,9 @@ export function pullRequestDetailToVcsStatus(
     state: detail.state,
     ...(detail.isDraft === true ? { isDraft: true } : {}),
     updatedAt: detail.updatedAt,
+    ...(detail.state === "open" && detail.mergeQueue !== undefined
+      ? { mergeQueue: detail.mergeQueue }
+      : {}),
   };
 }
 
@@ -1003,12 +1025,9 @@ export function createPullRequestEnvironmentAtoms<R, E>(
               "autoMergeMethod",
             ]),
           };
-          if (reply.autoMergeEnabled !== false) return patched;
-          const {
-            autoMergeMethod: _disarmed,
-            mergeQueue: _dequeued,
-            ...withoutAutoMerge
-          } = patched;
+          const queued = withReplyMergeQueue(patched, reply);
+          if (reply.autoMergeEnabled !== false) return queued;
+          const { autoMergeMethod: _disarmed, ...withoutAutoMerge } = queued;
           return withoutAutoMerge;
         },
         edit: (_input, value, edits) =>

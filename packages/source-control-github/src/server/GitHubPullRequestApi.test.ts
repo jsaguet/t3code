@@ -1801,6 +1801,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
                     author: { __typename: "User", login: "alice", avatarUrl: "", name: null },
                     autoMergeRequest,
                     isInMergeQueue: false,
+                    mergeQueueEntry: null,
                   },
                 },
               },
@@ -1874,6 +1875,8 @@ layer("GitHubPullRequestApi.layer", (it) => {
                       headRefOid: "response-head",
                       author: { __typename: "User", login: "alice", avatarUrl: "", name: null },
                       autoMergeRequest: null,
+                      isInMergeQueue: true,
+                      mergeQueueEntry: { state: "AWAITING_CHECKS", position: 2 },
                     },
                   },
                 },
@@ -1901,7 +1904,8 @@ layer("GitHubPullRequestApi.layer", (it) => {
           closedAt: null,
           author: { login: "alice", name: null, avatarUrl: null },
           headSha: "response-head",
-          autoMergeEnabled: false,
+          autoMergeEnabled: true,
+          mergeQueue: { state: "awaiting-checks", position: 2 },
         });
         expect(variablesOf("enqueuePullRequest(")).toEqual([
           { input: { pullRequestId: "PR_7", expectedHeadOid: "abc123" } },
@@ -2142,6 +2146,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
           ],
         ],
         ["PullRequestNodeId", { data: { repository: { pullRequest: { id: "PR_7" } } } }],
+        ["query PullRequestActionState", actionState()],
       );
       const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
       const target = { cwd: "/w", repository: "acme/web", host: "github.com", number: 7 };
@@ -2168,6 +2173,26 @@ layer("GitHubPullRequestApi.layer", (it) => {
       ]);
       expect(variablesOf("DisableStackAutoMerge")).toEqual([{ pullRequestId: "PR_7" }]);
       expect(restCallsTo("merge-async")).toEqual([]);
+    }),
+  );
+
+  it.effect("dequeues a stack layer that waits in the merge queue", () =>
+    Effect.gen(function* () {
+      route(
+        ["query PullRequestActionState", actionState({ isInMergeQueue: true })],
+        ["dequeuePullRequest(", { data: { dequeuePullRequest: null } }],
+      );
+      const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+      yield* cli.runPullRequestAction({
+        cwd: "/w",
+        repository: "acme/web",
+        host: "github.com",
+        number: 7,
+        action: "disable-auto-merge",
+        stackNumber: 3,
+      });
+      expect(variablesOf("DequeuePullRequest")).toEqual([{ pullRequestId: "PR_7" }]);
+      expect(variablesOf("DisableStackAutoMerge")).toEqual([]);
     }),
   );
 

@@ -134,6 +134,7 @@ function PullRequestRowImpl({
         <PullRequestRowGlyph
           state={entry.state}
           isDraft={entry.isDraft}
+          mergeQueue={entry.mergeQueue}
           mergeability={entry.mergeability}
           baseBranch={entry.baseBranch}
           className="mt-0.75 self-start"
