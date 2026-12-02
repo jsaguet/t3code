@@ -40,6 +40,7 @@ import {
   shouldContinueDesktopUpdateCheckAnimation,
   shouldShowDesktopUpdateCheckIcon,
 } from "./DesktopUpdateStatusIcon";
+import { QueuedForkUpdateControl, useQueuedForkUpdate } from "./QueuedForkUpdate";
 import { SidebarUpdateReleaseNotes } from "./SidebarUpdateReleaseNotes";
 import { SidebarUpdateCapsule } from "./SidebarUpdateCapsule";
 import { UpdateEverythingDialog } from "./UpdateEverythingDialog";
@@ -198,7 +199,15 @@ export async function installLocalUpdate(
 }
 
 export function SidebarUpdatePill() {
-  return <SidebarUpdateControl />;
+  // A T3 Code (Queued) fork build can't update itself; next to the usual control, it shows what
+  // to rebuild.
+  const queuedFork = useQueuedForkUpdate();
+  return (
+    <>
+      <SidebarUpdateControl />
+      {isElectron && queuedFork !== null ? <QueuedForkUpdateControl {...queuedFork} /> : null}
+    </>
+  );
 }
 
 function SidebarUpdateControl() {
