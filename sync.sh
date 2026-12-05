@@ -134,15 +134,42 @@ node scripts/update-release-package-versions.ts "$version" >/dev/null
 # Public T3 Connect identifiers (Clerk publishable key, relay URL), as upstream's preview builds do.
 [ -f .env ] || cp .env.example .env
 
-# Without Rust, reuse the resource monitor binary the official app ships.
+# Without Rust, reuse the resource monitor binary upstream ships: the installed official app's
+# when its source matches this nightly, otherwise the one in the official release of this nightly.
 if ! command -v cargo >/dev/null; then
   monitor="$OFFICIAL_APP/Contents/Resources/resource-monitor/t3-resource-monitor"
-  [ -f "$monitor" ] || die "Install T3 Code (Nightly) in /Applications, or Rust (brew install rustup && rustup-init) to build its resource monitor."
-  official_tag="v$(app_version "$OFFICIAL_APP")"
-  git fetch -q --no-tags origin "refs/tags/$official_tag:refs/tags/$official_tag" ||
-    die "Could not fetch $official_tag to check the resource monitor; install Rust instead."
-  git diff --quiet "$official_tag" "$tag" -- native/resource-monitor ||
-    die "native/resource-monitor changed between $official_tag and $tag; update T3 Code (Nightly) or install Rust (brew install rustup && rustup-init)."
+  if [ -f "$monitor" ]; then
+    official_tag="v$(app_version "$OFFICIAL_APP")"
+    if ! git fetch -q --no-tags origin "refs/tags/$official_tag:refs/tags/$official_tag" ||
+      ! git diff --quiet "$official_tag" "$tag" -- native/resource-monitor; then
+      echo "The resource monitor changed since $official_tag, the installed T3 Code (Nightly)."
+      monitor=""
+    fi
+  else
+    monitor=""
+  fi
+  if [ -z "$monitor" ]; then
+    release_dir="$TOOLS_DIR/build/resource-monitor-$tag"
+    monitor="$release_dir/t3-resource-monitor"
+    if [ ! -f "$monitor" ]; then
+      echo "Taking the resource monitor from the official $tag release."
+      rm -rf "$TOOLS_DIR"/build/resource-monitor-*
+      mkdir -p "$release_dir"
+      archive="t3-${tag#v}-darwin-arm64"
+      curl -fsSL "https://github.com/$UPSTREAM_REPO/releases/download/$tag/$archive.tar.gz" |
+        tar -xzf - -C "$release_dir" --strip-components=3 \
+          "$archive/resource-monitor/darwin-arm64/t3-resource-monitor" || {
+        rm -rf "$release_dir"
+        die "Could not download the resource monitor of $tag; install Rust (brew install rustup && rustup-init) to build it."
+      }
+    fi
+    # Refuse a download that upstream's team didn't sign.
+    team="$(codesign -dv "$monitor" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+    if ! codesign --verify --strict "$monitor" || [ "$team" != "$UPSTREAM_TEAM_ID" ]; then
+      rm -rf "$release_dir"
+      die "The downloaded resource monitor isn't signed by T3 Code's team ($UPSTREAM_TEAM_ID)."
+    fi
+  fi
   target_dir="native/resource-monitor/target/aarch64-apple-darwin/release"
   mkdir -p "$target_dir"
   cp "$monitor" "$target_dir/t3-resource-monitor"

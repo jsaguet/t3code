@@ -2,6 +2,8 @@
 
 UPSTREAM_REPO="pingdotgg/t3code"
 UPSTREAM_URL="https://github.com/$UPSTREAM_REPO.git"
+# The Apple team that signs upstream's macOS binaries.
+UPSTREAM_TEAM_ID="ARK85ZXQ4Z"
 FORK_URL="https://github.com/jsaguet/t3code.git"
 FORK_BRANCH="queued"
 # Upstream PRs the fork carries, one fork commit each (its message ends with "Carried-PR: <n>").

@@ -21,7 +21,7 @@ You build the app on your own Mac from the published branch. It installs as `/Ap
 You need:
 
 - a Mac with Apple Silicon;
-- T3 Code (Nightly) in `/Applications` (the build reuses one of its binaries);
+- T3 Code (Nightly) in `/Applications`, the app you go back to (the build also reuses its resource monitor binary, or downloads upstream's signed one when Nightly is behind);
 - [Vite+](https://vite.plus): `curl -fsSL https://vite.plus | bash`.
 
 ```sh
