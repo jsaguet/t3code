@@ -1026,7 +1026,10 @@ export function PullRequestDetailPanel({
           : actionFailureHints(changeRequestTermKind(terminology), resolve)[action];
       toastManager.add({
         type: "error",
-        title: actionFailureLabels(changeRequestTermKind(terminology), resolve)[action],
+        title:
+          action === "disable-auto-merge" && detail?.mergeQueue !== undefined
+            ? resolve(msg("Could not remove this from the merge queue"))
+            : actionFailureLabels(changeRequestTermKind(terminology), resolve)[action],
         description: readableFailure(failure, hint),
       });
       // A refused merge usually means new commits, so show what the host has now.
@@ -1611,8 +1614,14 @@ export function PullRequestDetailPanel({
     projectDefaultMergeMethod,
     lastSelectedMergeMethod,
   );
-  const selectedMergeMethodLabel = resolve(PULL_REQUEST_MERGE_METHOD_LABELS[selectedMergeMethod]);
-  const pendingAutoMergeLabel = resolve(AUTO_MERGE_LABELS[selectedMergeMethod]);
+  // A branch behind a merge queue enqueues on merge, as GitHub's "Merge when ready" does.
+  const queueRequired = detail?.mergeQueueRequired === true;
+  const selectedMergeMethodLabel = queueRequired
+    ? gt`Merge when ready`
+    : resolve(PULL_REQUEST_MERGE_METHOD_LABELS[selectedMergeMethod]);
+  const pendingAutoMergeLabel = queueRequired
+    ? gt`Merge when ready`
+    : resolve(AUTO_MERGE_LABELS[selectedMergeMethod]);
   const conflicting = isPullRequestConflicting(detail);
   const autoMergeArmed = detail?.state === "open" && detail.autoMergeEnabled === true;
   const armedMergeMethod = detail?.autoMergeMethod;
@@ -1686,7 +1695,10 @@ export function PullRequestDetailPanel({
     !conflicting &&
     allowedMergeMethods.length > 1;
   const statePresentation = detail
-    ? resolvePullRequestState({ state: detail.state, isDraft: detail.isDraft }, resolve)
+    ? resolvePullRequestState(
+        { state: detail.state, isDraft: detail.isDraft, mergeQueue: detail.mergeQueue },
+        resolve,
+      )
     : null;
   const showsDeleteBranch = detail !== null && canDeletePullRequestBranch(detail);
   const environmentConnected = environments.some(

@@ -952,6 +952,9 @@ const make = Effect.gen(function* () {
       mergeability: detail.mergeability,
       behindBy: detail.behindBy ?? null,
       autoMergeEnabled: detail.autoMergeEnabled ?? null,
+      ...(detail.state === "open" && detail.mergeQueue !== undefined
+        ? { mergeQueue: detail.mergeQueue }
+        : {}),
       checks: checksSummary(detail.checks),
       unresolvedThreads: activity.reviewThreads.filter((thread) => !thread.isResolved).length,
       ...(activity.reviewThreadsTruncated === true ? { unresolvedThreadsTruncated: true } : {}),
@@ -1374,6 +1377,9 @@ const make = Effect.gen(function* () {
             isDraft: entry.isDraft,
             reviewDecision: entry.reviewDecision ?? null,
             checksState: entry.checksState ?? null,
+            ...(entry.state === "open" && entry.mergeQueue !== undefined
+              ? { mergeQueue: entry.mergeQueue }
+              : {}),
             updatedAt: entry.updatedAt,
           })),
           truncated: listed.truncated,
@@ -1681,7 +1687,13 @@ const make = Effect.gen(function* () {
         // would invite a second merge.
         return yield* pullRequests.summary({ ...ref, allowStale: false }).pipe(
           Effect.match({
-            onSuccess: (after) => ({ ...identityOf(target), state: after.state }),
+            onSuccess: (after) => ({
+              ...identityOf(target),
+              state: after.state,
+              ...(after.state === "open" && after.mergeQueue !== undefined
+                ? { mergeQueue: after.mergeQueue }
+                : {}),
+            }),
             onFailure: (error) => ({
               ...identityOf(target),
               state: null,

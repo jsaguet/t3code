@@ -88,7 +88,7 @@ import {
   PullRequestGlyph,
   type PullRequestGlyphIcon,
 } from "./pullRequest/pullRequestIcons";
-import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
+import { mergeQueueLabel, resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
 import { ThreadDetailsIssueRows } from "./chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "./issue/issuePresentation";
 import { useSidebarLinkedIssueState } from "../state/issues";
@@ -379,6 +379,29 @@ function stackBadgeLabel(
   }
 }
 
+// Fork: a stack whose open layers all wait in the merge queue.
+function queuedStackBadgeLabel(
+  count: number,
+  term: ChangeRequestTermKind,
+  resolve: MessageResolver,
+): string {
+  return resolve(
+    msg`${plural(
+      { count },
+      {
+        one: part`Stack of ${{ count }} ${select(
+          { term },
+          { mr: "merge requests", cr: "change requests", other: "pull requests" },
+        )}, queued`,
+        other: part`Stack of ${{ count }} ${select(
+          { term },
+          { mr: "merge requests", cr: "change requests", other: "pull requests" },
+        )}, queued`,
+      },
+    )}`,
+  );
+}
+
 function moreLinkedBadgeLabel(
   state: PullRequestBadgeState,
   tooltip: string,
@@ -490,17 +513,21 @@ function resolveThreadPullRequestBadgePresentation(
   resolve: MessageResolver = mSource,
 ): ThreadPullRequestBadgePresentation | null {
   const terminology = changeRequestTerminologyForUrl(url);
+  const queuedTone =
+    badge?.queued === undefined
+      ? undefined
+      : badge.queued === "unmergeable"
+        ? "text-destructive"
+        : "text-warning";
   if (badge?.kind === "stack") {
     const aggregate = PULL_REQUEST_STATE_PRESENTATION[badge.state];
     return {
       Icon: PullRequestGlyph.stack,
-      toneClassName: aggregate.toneClassName,
-      label: stackBadgeLabel(
-        badge.state,
-        badge.layers,
-        changeRequestTermKind(terminology),
-        resolve,
-      ),
+      toneClassName: queuedTone ?? aggregate.toneClassName,
+      label:
+        queuedTone === undefined
+          ? stackBadgeLabel(badge.state, badge.layers, changeRequestTermKind(terminology), resolve)
+          : queuedStackBadgeLabel(badge.layers, changeRequestTermKind(terminology), resolve),
       text: badge.layers,
       more: badge.layers - 1,
     };
@@ -522,9 +549,20 @@ function resolveThreadPullRequestBadgePresentation(
   if (badge?.kind === "pull-request" && badge.others > 0) {
     const aggregate = PULL_REQUEST_STATE_PRESENTATION[badge.state];
     return {
-      Icon: aggregate.Icon,
-      toneClassName: aggregate.toneClassName,
-      label: moreLinkedBadgeLabel(badge.state, tooltip, badge.others, resolve),
+      Icon: queuedTone === undefined ? aggregate.Icon : PullRequestGlyph.queued,
+      toneClassName: queuedTone ?? aggregate.toneClassName,
+      label:
+        queuedTone === undefined
+          ? moreLinkedBadgeLabel(badge.state, tooltip, badge.others, resolve)
+          : resolve(
+              msg`${plural(
+                { others: badge.others },
+                {
+                  one: part`${{ tooltip }}, and ${{ others: badge.others }} more linked; overall queued`,
+                  other: part`${{ tooltip }}, and ${{ others: badge.others }} more linked; overall queued`,
+                },
+              )}`,
+            ),
       text: `+${badge.others + 1}`,
       more: badge.others,
     };
@@ -943,7 +981,10 @@ function LinkedPullRequestMiniListItem({
       presentation={
         pr === null
           ? null
-          : resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft ?? false }, m)
+          : resolvePullRequestState(
+              { state: pr.state, isDraft: pr.isDraft ?? false, mergeQueue: pr.mergeQueue },
+              m,
+            )
       }
       onOpenPullRequest={onOpenPullRequest}
     />
@@ -1005,13 +1046,29 @@ export function prStatusIndicator(
 ): PrStatusIndicator | null {
   if (!pr) return null;
   const term = changeRequestTermKind(sourceControlClients.get(provider?.kind).changeRequest);
-  const state = resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft === true }, resolve);
-  const { label, tooltipLead } = prStatusLabels(
+  const state = resolvePullRequestState(
+    { state: pr.state, isDraft: pr.isDraft === true, mergeQueue: pr.mergeQueue },
+    resolve,
+  );
+  const labels = prStatusLabels(
     pr.state === "open" && pr.isDraft === true ? "draft" : pr.state,
     term,
     pr.number,
     resolve,
   );
+  // A queued pull request merges when the queue reaches it; say where it waits instead of "open".
+  const queue = pr.state === "open" && pr.isDraft !== true ? pr.mergeQueue : undefined;
+  const { label, tooltipLead } =
+    queue === undefined
+      ? labels
+      : {
+          label: resolve(
+            msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} queued`,
+          ),
+          tooltipLead: resolve(
+            msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} #${{ number: pr.number }} - ${{ queue: mergeQueueLabel(queue, resolve) }}`,
+          ),
+        };
   return {
     label,
     colorClass: state.toneClassName,
@@ -1026,13 +1083,14 @@ export function prStatusIndicator(
 export function ChangeRequestStatusIcon({
   state,
   isDraft = false,
+  mergeQueue,
   className,
-}: Pick<NonNullable<ThreadPr>, "state"> & {
+}: Pick<NonNullable<ThreadPr>, "state" | "mergeQueue"> & {
   readonly isDraft?: boolean | undefined;
   readonly className?: string | undefined;
 }) {
   const m = useMessages();
-  const presentation = resolvePullRequestState({ state, isDraft }, m);
+  const presentation = resolvePullRequestState({ state, isDraft, mergeQueue }, m);
   return <presentation.Icon className={className} />;
 }
 
@@ -1344,7 +1402,12 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
             </>
           }
         >
-          <ChangeRequestStatusIcon state={pr.state} isDraft={pr.isDraft} className="size-3" />
+          <ChangeRequestStatusIcon
+            state={pr.state}
+            isDraft={pr.isDraft}
+            mergeQueue={pr.mergeQueue}
+            className="size-3"
+          />
         </SharedTooltipTrigger>
       ) : null}
       {pendingLink ? (

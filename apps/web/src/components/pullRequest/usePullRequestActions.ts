@@ -299,9 +299,14 @@ export function usePullRequestActionRunner({
       onFailure?.(action);
       return;
     }
+    const queued = result.value?.state === "open" ? result.value.mergeQueue : undefined;
     toastManager.add({
       type: "success",
-      title: actionSuccessLabels(changeRequestTermKind(terminology), m)[action],
+      // On a branch behind a merge queue, a merge enqueues rather than merges.
+      title:
+        queued !== undefined && (action === "merge" || action === "enable-auto-merge")
+          ? m(msg`Added to the merge queue at #${{ position: queued.position }}`)
+          : actionSuccessLabels(changeRequestTermKind(terminology), m)[action],
     });
     onSuccess?.(action, result.value);
   };

@@ -2327,6 +2327,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
         ["PullRequestBaseMergeRules", branchMergeRules(branchRules([pullRequestRule("SQUASH")]))],
         ["merge-async", { status: "merged", details: {} }],
         ["PullRequestNodeId", { data: { repository: { pullRequest: { id: "PR_7" } } } }],
+        ["query PullRequestActionState", actionState()],
       );
       const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
       const target = { cwd: "/w", repository: "acme/web", host: "github.com", number: 7 };
@@ -2360,6 +2361,26 @@ layer("GitHubPullRequestApi.layer", (it) => {
       expect(variablesOf("PullRequestBaseMergeRules").map((variables) => variables["ref"])).toEqual(
         ["refs/heads/main", "refs/heads/main"],
       );
+    }),
+  );
+
+  it.effect("dequeues a stack layer that waits in the merge queue", () =>
+    Effect.gen(function* () {
+      route(
+        ["query PullRequestActionState", actionState({ isInMergeQueue: true })],
+        ["dequeuePullRequest(", { data: { dequeuePullRequest: null } }],
+      );
+      const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+      yield* cli.runPullRequestAction({
+        cwd: "/w",
+        repository: "acme/web",
+        host: "github.com",
+        number: 7,
+        action: "disable-auto-merge",
+        stackNumber: 3,
+      });
+      expect(variablesOf("DequeuePullRequest")).toEqual([{ pullRequestId: "PR_7" }]);
+      expect(variablesOf("DisableStackAutoMerge")).toEqual([]);
     }),
   );
 
