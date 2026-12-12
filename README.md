@@ -1,11 +1,9 @@
 # T3 Code (Queued)
 
-An unofficial T3 Code build that understands GitHub's merge queue, until the official app does. It is the latest T3 Code nightly plus four commits on the [`queued`](https://github.com/jsaguet/t3code/tree/queued) branch of this fork:
+An unofficial T3 Code build that shows GitHub's merge queue everywhere, not only on the PR detail page. Since nightly `v0.1.17-nightly.20261212.6120`, the official app itself shows a queued PR's position on its detail page, offers "Remove from queue", and sends ready PRs to the queue (upstream [#53898](https://github.com/pingdotgg/t3code/pull/53898)). This build is the latest T3 Code nightly plus two commits on the [`queued`](https://github.com/jsaguet/t3code/tree/queued) branch of this fork:
 
 1. This fork's update signal: the sidebar's update button lights up when there is something to rebuild, and its popover gives the command to run.
-2. Upstream PR [34085](https://github.com/pingdotgg/t3code/pull/34085): the PR detail page shows "Queued (#n, state)", and its menu offers "Remove from queue".
-3. Upstream PR [42599](https://github.com/pingdotgg/t3code/pull/42599): on a repository that disallows auto-merge, Merge adds the PR to the merge queue instead of failing.
-4. This fork's own commit, which shows the queue everywhere else:
+2. This fork's own commit, which shows the queue everywhere else:
    - the queued icon in place of the open icon on PR list rows, Linked Items rows, the thread's PR mini list, the right-panel PR tab and PR hover cards;
    - "PR queued" in thread headers and the sidebar;
    - no Merge quick action on a queued row;

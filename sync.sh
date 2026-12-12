@@ -61,7 +61,8 @@ if $maintainer; then
 
   # A carried PR that shipped in the target nightly no longer needs its fork commit.
   drop=""
-  for pr in "${CARRIED_PRS[@]}"; do
+  # The ${…+…} form keeps an empty list working under `set -u` in macOS bash 3.2.
+  for pr in ${CARRIED_PRS[@]+"${CARRIED_PRS[@]}"}; do
     pr_shipped_in "$pr" "$tag" || continue
     sha="$(git log --format=%H --grep "^Carried-PR: $pr\$" "$old_base..$FORK_BRANCH")"
     [ -n "$sha" ] || continue
@@ -118,11 +119,10 @@ if ! $skip_checks; then
     src/components/pullRequest/pullRequestDetail.logic.test.ts \
     src/components/pullRequest/pullRequestList.logic.test.ts \
     src/components/sidebar/queuedForkUpdate.logic.test.ts)
-  for pkg in packages/contracts packages/source-control-core packages/source-control-github \
-    packages/client-runtime apps/server apps/web; do
-    echo "typecheck $pkg"
-    (cd "$pkg" && vp run typecheck)
-  done
+  # Upstream's one static check (format, lint, type errors), without its Astro check of the
+  # marketing site, which the fork does not touch.
+  echo "check (format, lint, types)"
+  vp exec effect-tsgo vp check
 fi
 
 step "Building the app"
