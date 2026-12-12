@@ -1784,6 +1784,7 @@ const make = Effect.gen(function* () {
         ? {}
         : { checksState: input.item.checksState }),
       ...(input.item.visibility === undefined ? {} : { visibility: input.item.visibility }),
+      ...(input.item.mergeQueue === undefined ? {} : { mergeQueue: input.item.mergeQueue }),
       viewerReviewRequested:
         input.item.author?.login.toLowerCase() !== viewer &&
         input.item.reviewRequestLogins.some((login) => login.toLowerCase() === viewer),
@@ -2498,6 +2499,9 @@ const make = Effect.gen(function* () {
             ...(changeRequest.mergeQueue === undefined
               ? {}
               : { mergeQueue: changeRequest.mergeQueue }),
+            ...(changeRequest.mergeQueueRequired === undefined
+              ? {}
+              : { mergeQueueRequired: changeRequest.mergeQueueRequired }),
             ...(changeRequest.maintainerCanModify === undefined
               ? {}
               : { maintainerCanModify: changeRequest.maintainerCanModify }),
@@ -4134,12 +4138,19 @@ const make = Effect.gen(function* () {
         Exit.isSuccess(exit) ? detailTimeToLive(exit.value.state) : Duration.zero,
     },
   );
+  const withoutMergeQueue = (summary: PullRequestSummary | undefined) => {
+    if (summary === undefined) return undefined;
+    const { mergeQueue: _left, ...rest } = summary;
+    return rest;
+  };
   const summaryFromDetail = (
     detail: PullRequestDetail,
     previous: PullRequestSummary | undefined,
   ): PullRequestSummary => ({
     // Detail does not carry review/check summaries. Keep the last summary observation.
-    ...previous,
+    ...withoutMergeQueue(previous),
+    // Detail reads queue membership, so a pull request that left the queue drops it here.
+    ...(detail.mergeQueue === undefined ? {} : { mergeQueue: detail.mergeQueue }),
     provider: detail.provider,
     projectId: detail.projectId,
     repository: detail.repository,

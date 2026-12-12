@@ -367,6 +367,13 @@ export type PullRequestStackMembership = typeof PullRequestStackMembership.Type;
 export const PullRequestVisibility = Schema.Literals(["public", "private"]);
 export type PullRequestVisibility = typeof PullRequestVisibility.Type;
 
+/** Where a pull request waits in the host's merge queue. */
+export const PullRequestMergeQueueEntry = Schema.Struct({
+  state: Schema.Literals(["queued", "awaiting-checks", "mergeable", "unmergeable", "locked"]),
+  position: NonNegativeInt,
+});
+export type PullRequestMergeQueueEntry = typeof PullRequestMergeQueueEntry.Type;
+
 export const PullRequestListEntry = Schema.Struct({
   stack: Schema.optional(PullRequestStackMembership),
   /**
@@ -402,6 +409,8 @@ export const PullRequestListEntry = Schema.Struct({
   checksState: Schema.optional(PullRequestChecksState),
   /** Absent where the host has no private pull requests or names no visibility. */
   visibility: Schema.optional(PullRequestVisibility),
+  /** Set while the pull request waits in the host's merge queue. */
+  mergeQueue: Schema.optional(PullRequestMergeQueueEntry),
 });
 export type PullRequestListEntry = typeof PullRequestListEntry.Type;
 
@@ -562,12 +571,6 @@ export const PullRequestPreview = Schema.Struct({
   observedAt: Schema.optional(Schema.Finite),
 });
 export type PullRequestPreview = typeof PullRequestPreview.Type;
-
-export const PullRequestMergeQueueEntry = Schema.Struct({
-  state: Schema.Literals(["queued", "awaiting-checks", "mergeable", "unmergeable", "locked"]),
-  position: NonNegativeInt,
-});
-export type PullRequestMergeQueueEntry = typeof PullRequestMergeQueueEntry.Type;
 
 export const PullRequestSummary = Schema.Struct({
   provider: SourceControlProviderKind,
@@ -745,6 +748,8 @@ export const PullRequestDetail = Schema.Struct({
   autoMergeMethod: Schema.optional(PullRequestMergeMethod),
   /** Set while the pull request waits in the host's merge queue; it also counts as auto-merge. */
   mergeQueue: Schema.optional(PullRequestMergeQueueEntry),
+  /** The base branch merges through the host's merge queue, so a merge enqueues. */
+  mergeQueueRequired: Schema.optional(Schema.Boolean),
   workflowApprovalsRequired: Schema.optional(NonNegativeInt),
   /** The host's own verdict on its review requirements; null when none apply, absent when not reported. */
   reviewDecision: Schema.optional(Schema.NullOr(PullRequestReviewDecision)),

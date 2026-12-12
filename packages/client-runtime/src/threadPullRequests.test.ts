@@ -240,6 +240,27 @@ describe("chain selection and badge state", () => {
     });
     expect(resolveThreadPullRequestBadge([link(3, { source: "stack-dismissed" })])).toBeNull();
   });
+
+  it.each([
+    ["every open one is queued", ["queued", "queued"], { state: "open", queued: "waiting" }],
+    ["the rest merged", ["queued", "merged"], { state: "open", queued: "waiting" }],
+    ["one cannot merge", ["queued", "unmergeable"], { state: "open", queued: "unmergeable" }],
+    ["one is open outside the queue", ["queued", "open"], { state: "open" }],
+    ["one is a draft", ["queued", "draft"], { state: "open" }],
+  ] as const)("shows linked work as queued only when %s", (_case, states, expected) => {
+    const status = (entry: ThreadPullRequestLink) => {
+      const state = states[entry.number - 1] ?? "open";
+      if (state === "merged") return { state: "merged" as const };
+      if (state === "draft") return { state: "open" as const, isDraft: true };
+      if (state === "open") return { state: "open" as const };
+      return {
+        state: "open" as const,
+        mergeQueue: { state: state === "queued" ? "queued" : state },
+      };
+    };
+    const badge = resolveThreadPullRequestBadge([link(1), link(2)], status);
+    expect(badge).toEqual({ kind: "pull-request", others: 1, ...expected });
+  });
 });
 
 describe("threadSearchPullRequests", () => {

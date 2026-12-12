@@ -968,6 +968,7 @@ function PullRequestSurfaceIcon({
     {
       state: status.state,
       isDraft: status.isDraft ?? seed?.isDraft ?? false,
+      mergeQueue: summary?.mergeQueue,
     },
     m,
   );

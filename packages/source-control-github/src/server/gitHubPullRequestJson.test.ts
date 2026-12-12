@@ -289,6 +289,35 @@ describe("pull request list decoding", () => {
     expect(batch.items).toHaveLength(1);
     expect(batch.rawCount).toBe(2);
   });
+  it("reads where a row waits in the merge queue, and nothing once it has left", () => {
+    // The queue is read with the github.com-only fields, which GitHub sends together.
+    const dotCom = { statusCheckRollup: null, stack: null, stackEntry: null };
+    const { items } = expectSuccess(
+      decodePullRequestListJson(
+        listJson([
+          {
+            ...dotCom,
+            number: 1,
+            isInMergeQueue: true,
+            mergeQueueEntry: { state: "AWAITING_CHECKS", position: 3 },
+          },
+          // GitHub can still hand back an entry for a pull request that just left the queue.
+          {
+            ...dotCom,
+            number: 2,
+            isInMergeQueue: false,
+            mergeQueueEntry: { state: "LOCKED", position: 1 },
+          },
+          { number: 3 },
+        ]),
+      ),
+    );
+    expect(items.map((item) => item.mergeQueue)).toEqual([
+      { state: "awaiting-checks", position: 3 },
+      undefined,
+      undefined,
+    ]);
+  });
 });
 
 describe("pull request detail decoding", () => {

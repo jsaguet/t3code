@@ -77,6 +77,8 @@ export interface ThreadPullRequestChain {
 
 export type ThreadPullRequestBadge = {
   readonly state: "open" | "closed" | "merged" | "draft";
+  /** Every pull request still open waits in the merge queue; "unmergeable" when one cannot merge. */
+  readonly queued?: "waiting" | "unmergeable";
 } & (
   | {
       readonly kind: "stack";
@@ -364,6 +366,7 @@ export function makeThreadPullRequests(
     status?: (link: ThreadPullRequestLink) => {
       readonly state: NonNullable<ThreadPullRequestLink["snapshot"]>["state"];
       readonly isDraft?: boolean | undefined;
+      readonly mergeQueue?: { readonly state: string } | undefined;
     } | null,
   ): ThreadPullRequestBadge | null {
     if (pullRequests === undefined || pullRequests.length === 0) return null;
@@ -380,6 +383,7 @@ export function makeThreadPullRequests(
     status: (link: ThreadPullRequestLink) => {
       readonly state: NonNullable<ThreadPullRequestLink["snapshot"]>["state"];
       readonly isDraft?: boolean | undefined;
+      readonly mergeQueue?: { readonly state: string } | undefined;
     } | null,
   ): ThreadPullRequestBadge | null {
     const visible = visibleThreadPullRequests(pullRequests);
@@ -387,12 +391,20 @@ export function makeThreadPullRequests(
     let allDraft = true;
     let hasOpen = false;
     let allMerged = true;
+    // Merged and closed pull requests are done, so the open ones alone say whether the work only
+    // waits on the merge queue.
+    let allOpenQueued = true;
+    let unmergeable = false;
     for (const link of visible) {
       const entry = status(link);
       const linkState = entry?.state ?? "open";
       if (linkState !== "open" || entry?.isDraft !== true) allDraft = false;
       if (linkState === "open") hasOpen = true;
       if (linkState !== "merged") allMerged = false;
+      if (linkState === "open") {
+        if (entry?.isDraft === true || entry?.mergeQueue == null) allOpenQueued = false;
+        else if (entry.mergeQueue.state === "unmergeable") unmergeable = true;
+      }
     }
     const state: ThreadPullRequestBadge["state"] = allDraft
       ? "draft"
@@ -401,9 +413,13 @@ export function makeThreadPullRequests(
         : allMerged
           ? "merged"
           : "closed";
+    const queued =
+      state === "open" && allOpenQueued
+        ? { queued: unmergeable ? ("unmergeable" as const) : ("waiting" as const) }
+        : {};
     return visible.length > 1 && resolveThreadPullRequestChains(pullRequests).length === 1
-      ? { kind: "stack", layers: visible.length, state }
-      : { kind: "pull-request", others: visible.length - 1, state };
+      ? { kind: "stack", layers: visible.length, state, ...queued }
+      : { kind: "pull-request", others: visible.length - 1, state, ...queued };
   }
 
   /** Older V2 event payloads stored one link; an explicit empty array means it was unlinked. */

@@ -1008,6 +1008,23 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       }),
     );
 
+    it.effect("tells the agent where an open PR waits in the merge queue", () =>
+      Effect.gen(function* () {
+        const mergeQueue = { state: "awaiting-checks", position: 2 } as const;
+        const harness = yield* makeHarness({
+          thread: branchThread,
+          pullRequests: {
+            detail: () => Effect.succeed({ ...detail, autoMergeEnabled: true, mergeQueue }),
+            activity: () => Effect.succeed(activity),
+          },
+        });
+        expect(yield* harness.call("pull_request_read", {})).toMatchObject({
+          autoMergeEnabled: true,
+          mergeQueue,
+        });
+      }),
+    );
+
     it.effect("reads an Azure DevOps PR by number at its organization and project", () =>
       Effect.gen(function* () {
         const asked: Array<PullRequestRef> = [];

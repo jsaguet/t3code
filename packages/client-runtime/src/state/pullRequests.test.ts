@@ -1,10 +1,15 @@
-import { ProjectId } from "@t3tools/contracts";
+import {
+  ProjectId,
+  SourceControlProviderKind,
+  type PullRequestListEntry,
+} from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 
 import {
   advanceScopedPullRequestRefreshState,
   appendPullRequestRefreshLog,
   EMPTY_PULL_REQUEST_REFRESH_LOG,
+  patchPullRequestListEntries,
   pullRequestRefreshMatchesList,
   pullRequestRefreshMatchesListStats,
   pullRequestRefreshMatchesRef,
@@ -596,4 +601,73 @@ it("matches Azure DevOps URL, legacy, shorthand, and selector panels against can
   expect(pullRequestRefreshMatchesListStats(coldAzureMutation, { refs: [otherOrgLegacyRef] })).toBe(
     false,
   );
+});
+
+const actionReference = {
+  projectId: ProjectId.make("project-1"),
+  host: "github.example.com",
+  repository: "acme/web",
+  number: 1,
+};
+const actionReply = {
+  ...actionReference,
+  provider: "github",
+  title: "Ship it",
+  url: "https://github.example.com/acme/web/pull/1",
+  headBranch: "feature",
+  baseBranch: "main",
+  state: "merged" as const,
+  isDraft: false,
+  updatedAt: "2026-10-27T10:00:00Z",
+  observedAt: 200,
+};
+
+const actionListEntry: PullRequestListEntry = {
+  ...actionReply,
+  provider: SourceControlProviderKind.make("github"),
+  projectTitle: "Web",
+  state: "open",
+  author: null,
+  mergeability: "unknown",
+  additions: 0,
+  deletions: 0,
+  createdAt: actionReply.updatedAt,
+  viewerReviewRequested: false,
+  labels: [],
+};
+
+it("shows a listed pull request as queued from a reply, and drops the queue once dequeued", () => {
+  const queuedReply = {
+    ...actionReply,
+    provider: SourceControlProviderKind.make("github"),
+    state: "open" as const,
+    updatedAt: "2026-10-27T11:00:00Z",
+    observedAt: 300,
+    autoMergeEnabled: true,
+    mergeQueue: { state: "awaiting-checks" as const, position: 2 },
+  };
+  const queued = patchPullRequestListEntries(
+    { state: "open" },
+    [actionListEntry],
+    actionReference,
+    queuedReply,
+  );
+  expect(queued !== "refresh" && queued[0]?.mergeQueue).toEqual({
+    state: "awaiting-checks",
+    position: 2,
+  });
+  if (queued === "refresh") return;
+  const { mergeQueue: _queue, ...dequeuedReply } = {
+    ...queuedReply,
+    updatedAt: "2026-10-27T12:00:00Z",
+    observedAt: 400,
+    autoMergeEnabled: false,
+  };
+  const dequeued = patchPullRequestListEntries(
+    { state: "open" },
+    queued,
+    actionReference,
+    dequeuedReply,
+  );
+  expect(dequeued !== "refresh" && "mergeQueue" in dequeued[0]!).toBe(false);
 });

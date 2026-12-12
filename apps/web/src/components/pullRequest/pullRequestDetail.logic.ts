@@ -376,6 +376,8 @@ export function resolveThreadPanelPullRequestAction(
   if (detail.isDraft) {
     return canPerformPullRequestAction(detail, "ready") ? "ready" : null;
   }
+  // Auto-merge or the merge queue already merges it once its requirements are met.
+  if (detail.autoMergeEnabled === true) return null;
   const checks = classifyPullRequestChecks(detail.checks);
   if (checks === "failing") return "fix";
   if (checks === "pending") return null;

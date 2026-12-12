@@ -403,6 +403,8 @@ export function buildReviewSubmission(input: {
 export interface GitHubPullRequestListItem {
   readonly nodeId?: string;
   readonly stack?: PullRequestStackMembership;
+  /** Present while the pull request waits in GitHub's merge queue. */
+  readonly mergeQueue?: PullRequestMergeQueueEntry;
   readonly number: number;
   readonly title: string;
   readonly url: string;
@@ -436,6 +438,7 @@ export interface GitHubPullRequestDetail extends GitHubPullRequestListItem {
   readonly autoMergeEnabled?: boolean;
   readonly autoMergeMethod?: PullRequestMergeMethod;
   readonly mergeQueue?: PullRequestMergeQueueEntry;
+  readonly mergeQueueRequired?: boolean;
 }
 
 export interface GitHubWorkflowRunApproval {
@@ -579,6 +582,15 @@ function autoMergeFields(
       ? { mergeQueue: { state: MERGE_QUEUE_STATES[entry.state], position: entry.position } }
       : {}),
   };
+}
+
+/** A queue entry only while GitHub also says the pull request is in the queue. */
+function toMergeQueue(raw: {
+  readonly isInMergeQueue?: boolean | null | undefined;
+  readonly mergeQueueEntry?: MergeQueueEntryFields | null | undefined;
+}): PullRequestMergeQueueEntry | undefined {
+  const entry = raw.isInMergeQueue === true ? raw.mergeQueueEntry : null;
+  return entry ? { state: MERGE_QUEUE_STATES[entry.state], position: entry.position } : undefined;
 }
 
 export function toPullRequestActionSummary(
@@ -879,6 +891,7 @@ interface DetailFields extends ListItemFields {
     | undefined;
   readonly isInMergeQueue?: boolean | undefined;
   readonly mergeQueueEntry?: MergeQueueEntryFields | null | undefined;
+  readonly isMergeQueueEnabled?: boolean | undefined;
 }
 
 function toDetail(raw: DetailFields): GitHubPullRequestDetail {
@@ -895,6 +908,7 @@ function toDetail(raw: DetailFields): GitHubPullRequestDetail {
     closedAt: trimmed(raw.closedAt),
     checks: toChecks(raw.statusCheckRollup),
     ...autoMergeFields(raw),
+    ...(raw.isMergeQueueEnabled === true ? { mergeQueueRequired: true } : {}),
   };
 }
 
@@ -991,6 +1005,7 @@ function toRow(
   const node = decodedNode.value;
   const dotCom = decodeRowDotCom(entry);
   const stack = Exit.isSuccess(dotCom) ? toStackMembership(dotCom.value) : undefined;
+  const mergeQueue = Exit.isSuccess(dotCom) ? toMergeQueue(dotCom.value) : undefined;
   const checks = decodeRowChecks(entry);
   const reviewRequests = nodesOf(node.reviewRequests).flatMap(
     (request): ReadonlyArray<ReviewRequestFields> => {
@@ -1017,6 +1032,7 @@ function toRow(
             : [],
       }),
       ...(stack === undefined ? {} : { stack }),
+      ...(mergeQueue === undefined ? {} : { mergeQueue }),
     },
     repository: trimmed(node.repository.nameWithOwner),
   };
@@ -1093,11 +1109,15 @@ export interface GitHubPullRequestSummary {
   readonly mergeability: PullRequestMergeability;
   /** Null means no stack; absent means not requested. */
   readonly stack?: PullRequestStackMembership | null;
+  readonly mergeQueue?: PullRequestMergeQueueEntry;
 }
 
 export function toPullRequestSummary(
-  pr: PullRequestSummaryFieldsBase & Parameters<typeof toStackMembership>[0],
+  pr: PullRequestSummaryFieldsBase &
+    Parameters<typeof toStackMembership>[0] &
+    Parameters<typeof toMergeQueue>[0],
 ): GitHubPullRequestSummary {
+  const mergeQueue = toMergeQueue(pr);
   return {
     number: pr.number,
     title: pr.title,
@@ -1117,6 +1137,7 @@ export function toPullRequestSummary(
     checksState: rollupChecksState(commitRollupStates(pr.commits)),
     mergeability: toMergeability(pr.mergeable),
     ...(pr.stack === undefined ? {} : { stack: toStackMembership(pr) ?? null }),
+    ...(mergeQueue === undefined ? {} : { mergeQueue }),
   };
 }
 

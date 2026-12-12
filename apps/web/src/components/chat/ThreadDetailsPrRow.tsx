@@ -265,6 +265,7 @@ export function ThreadDetailsPrRow({
           {
             state: detail.state,
             isDraft: detail.isDraft,
+            mergeQueue: detail.mergeQueue,
           },
           m,
         );
@@ -276,6 +277,7 @@ export function ThreadDetailsPrRow({
   ) : pr && status ? (
     <ChangeRequestStatusIcon
       state={pr.state}
+      mergeQueue={pr.mergeQueue}
       className={cn(THREAD_DETAILS_PANEL_ICON_CLASS, status.colorClass)}
     />
   ) : (
@@ -284,7 +286,12 @@ export function ThreadDetailsPrRow({
 
   const stateLabel = (
     statePresentation ??
-    (pr ? resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft === true }, m) : null)
+    (pr
+      ? resolvePullRequestState(
+          { state: pr.state, isDraft: pr.isDraft === true, mergeQueue: pr.mergeQueue },
+          m,
+        )
+      : null)
   )?.label.toLowerCase();
   const title = (detail?.title ?? pr?.title)?.trim();
   const openAriaLabel =

@@ -273,6 +273,15 @@ export const PullRequestRowChecks = Schema.Struct({
 })
 export interface PullRequestRowChecks extends Schema.Struct.Type<typeof PullRequestRowChecks.fields> {}
 
+/** Entries in a MergeQueue */
+export const MergeQueueEntry = Schema.Struct({
+  /** The state of this entry in the queue */
+  state: GraphQL.enumLiterals(Shared.MergeQueueEntryState.literals),
+  /** The position of this entry in the queue */
+  position: Shared.Int
+})
+export interface MergeQueueEntry extends Schema.Struct.Type<typeof MergeQueueEntry.fields> {}
+
 /** A stack of PullRequests */
 export const PullRequestStack = Schema.Struct({
   /** A number uniquely identifying the stack within its repository */
@@ -299,6 +308,10 @@ export interface PullRequestStackEntry extends Schema.Struct.Type<typeof PullReq
 export const PullRequestRowDotCom = Schema.Struct({
   /** Check and Status rollup information for the PR's head ref. */
   statusCheckRollup: Schema.NullOr(StatusCheckRollup),
+  /** Indicates whether the pull request is in a merge queue */
+  isInMergeQueue: Schema.Boolean,
+  /** The merge queue entry of the pull request in the base branch's merge queue */
+  mergeQueueEntry: Schema.NullOr(MergeQueueEntry),
   /** The stack this Pull Request belongs to, or null if it is not part of a stack */
   stack: Schema.NullOr(PullRequestStack),
   /** The stack entry for this Pull Request, or null if it is not part of a stack */
@@ -603,7 +616,7 @@ export const PullRequestSearchWithStacks = GraphQL.query("PullRequestSearchWithS
     ],
     fragments: [
       { name: "PullRequestRow", body: ["on PullRequest{...PullRequestRowFields...PullRequestRowPages additions@include(if:$", "stats", ")deletions@include(if:$", "stats", ")}"] },
-      { name: "PullRequestRowDotCom", body: ["on PullRequest{statusCheckRollup{state}stack{number size baseRefName}stackEntry{position}}"] },
+      { name: "PullRequestRowDotCom", body: ["on PullRequest{statusCheckRollup{state}isInMergeQueue mergeQueueEntry{state position}stack{number size baseRefName}stackEntry{position}}"] },
       { name: "PullRequestRowFields", body: ["on PullRequest{id number title url author{__typename login avatarUrl...on User{name}}headRefName baseRefName state isDraft mergeable reviewDecision createdAt updatedAt mergedAt repository{nameWithOwner}}"] },
       { name: "PullRequestRowPages", body: ["on PullRequest{...PullRequestRowPagesBase latestReviews(first:20){nodes{isMinimized}}}"] },
       { name: "PullRequestRowPagesBase", body: ["on PullRequest{latestReviews(first:20){nodes{state author{__typename login}}}reviewRequests(first:20){nodes{requestedReviewer{__typename...on User{login}...on Team{slug}}}}labels(first:20){nodes{name color description}}}"] }
@@ -688,9 +701,14 @@ export const PullRequestSearchMoved = GraphQL.query("PullRequestSearchMoved", {
     ],
     fragments: [
       { name: "PullRequestRowFields", body: ["on PullRequest{id number title url author{__typename login avatarUrl...on User{name}}headRefName baseRefName state isDraft mergeable reviewDecision createdAt updatedAt mergedAt repository{nameWithOwner}}"] },
+<<<<<<< HEAD
       { name: "PullRequestRowDotCom", body: ["on PullRequest{statusCheckRollup{state}stack{number size baseRefName}stackEntry{position}}"] },
       { name: "PullRequestRowPages", body: ["on PullRequest{...PullRequestRowPagesBase latestReviews(first:20){nodes{isMinimized}}}"] },
       { name: "PullRequestRowPagesBase", body: ["on PullRequest{latestReviews(first:20){nodes{state author{__typename login}}}reviewRequests(first:20){nodes{requestedReviewer{__typename...on User{login}...on Team{slug}}}}labels(first:20){nodes{name color description}}}"] }
+=======
+      { name: "PullRequestRowDotCom", body: ["on PullRequest{statusCheckRollup{state}isInMergeQueue mergeQueueEntry{state position}stack{number size baseRefName}stackEntry{position}}"] },
+      { name: "PullRequestRowPages", body: ["on PullRequest{latestReviews(first:20){nodes{state isMinimized author{__typename login}}}reviewRequests(first:20){nodes{requestedReviewer{__typename...on User{login}...on Team{slug}}}}labels(first:20){nodes{name color description}}}"] }
+>>>>>>> f39fc25c8e (fork(queued): show merge queue status and actions everywhere)
     ]
   },
   variables: {

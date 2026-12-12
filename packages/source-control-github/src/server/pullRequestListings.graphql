@@ -108,6 +108,13 @@ fragment PullRequestRowDotCom on PullRequest {
   statusCheckRollup {
     state
   }
+  # `gh pr merge` and GitHub's merge button enqueue a pull request without an auto-merge request.
+  # Read for every row: a queue position moves without the pull request's `updatedAt`.
+  isInMergeQueue
+  mergeQueueEntry {
+    state
+    position
+  }
   stack {
     number
     size
