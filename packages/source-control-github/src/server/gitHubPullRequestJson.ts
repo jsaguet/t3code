@@ -1308,7 +1308,12 @@ export function toPullRequestCore(result: CoreResult): GitHubPullRequestCore | n
       canTriage: toCanTriage(repository.viewerPermission),
       ...toPullRequestViewerFields(pr),
       ...("mergeStateStatus" in pr
-        ? { canMergeNow: IMMEDIATELY_MERGEABLE.has(pr.mergeStateStatus) }
+        ? {
+            canMergeNow: IMMEDIATELY_MERGEABLE.has(pr.mergeStateStatus),
+            ...(pr.mergeStateStatus === "BLOCKED" && pr.isMergeQueueEnabled === false
+              ? { mergeBlocked: true }
+              : {}),
+          }
         : { mergeOnlyUpdate: true }),
       mergeCapabilities: toRepositoryMergeCapabilities(repository),
       autoMergeAllowed: repository.autoMergeAllowed,
@@ -1988,6 +1993,7 @@ export interface GitHubViewerAccess {
   readonly canMergeNow?: boolean;
   readonly approvalAdvisory?: boolean;
   readonly headSha?: string | undefined;
+  readonly mergeBlocked?: true;
 }
 
 export function toViewerPermissions(result: ViewerPermissions.Result): GitHubViewerAccess | null {

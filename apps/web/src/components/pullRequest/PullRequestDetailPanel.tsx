@@ -1674,7 +1674,11 @@ export function PullRequestDetailPanel({
     canMergeSinglePullRequest &&
     (primaryAction === "enable-auto-merge" || primaryAction === "auto-merge-armed") &&
     can("merge");
-  const showsMergeMethods = !queue && can("merge") && allowedMergeMethods.length > 1;
+  // Rules can block an immediate merge while auto-merge, armed or not, still takes a method.
+  const showsMergeMethods =
+    !queue &&
+    (can("merge") || can("enable-auto-merge") || can("disable-auto-merge")) &&
+    allowedMergeMethods.length > 1;
   const statePresentation = detail
     ? resolvePullRequestState(
         { state: detail.state, isDraft: detail.isDraft, mergeQueue: detail.mergeQueue },
