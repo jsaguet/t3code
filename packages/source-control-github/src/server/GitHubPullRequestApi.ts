@@ -424,6 +424,32 @@ const isRefusedCheckContext = ({ path, type, message }: GraphQLClientError.Graph
   path[6] === "statusCheckRollup" &&
   path[7] === "contexts";
 
+const isRefusedRequiredRule = ({ path, type }: GraphQLClientError.GraphQLError) =>
+  type === "FORBIDDEN" &&
+  path != null &&
+  path.length >= 4 &&
+  path[0] === "repository" &&
+  path[1] === "pullRequest" &&
+  path[2] === "baseRef" &&
+  (path[3] === "requiredCheckRule" || path[3] === "requiredCheckRules");
+
+/**
+ * Some credentials, such as a GitHub App user token, are refused base branch rules alone. Other
+ * refusals can come along; the read without rules retries and the outer fallbacks handle them.
+ */
+const isRefusedRequiredRules = (error: unknown): boolean =>
+  isGraphQlClientError(error) &&
+  error.reason._tag === "ResponseError" &&
+  error.reason.status === 200 &&
+  error.reason.errors.some(isRefusedRequiredRule) &&
+  error.reason.errors.every(
+    (entry) =>
+      isRefusedRequiredRule(entry) ||
+      isRefusedRequestedReviewer(entry) ||
+      isRefusedCheckContext(entry) ||
+      isMissingPullRef(entry),
+  );
+
 const isRefusedRequestedReviewersOnly = (error: unknown): boolean =>
   isGraphQlClientError(error) &&
   error.reason._tag === "ResponseError" &&
@@ -1999,6 +2025,12 @@ export const make = Effect.gen(function* () {
     timeToLive: "10 minutes",
     lookup: (_key: string) => Effect.void,
   });
+  // Likewise a credential refused base branch rules, which only add pending required checks.
+  const refusedRequiredRules = yield* Cache.make({
+    capacity: 512,
+    timeToLive: "10 minutes",
+    lookup: (_key: string) => Effect.void,
+  });
 
   const getPullRequestDetail: GitHubPullRequestApi["Service"]["getPullRequestDetail"] = Effect.fn(
     "GitHubPullRequestApi.getPullRequestDetail",
@@ -2026,13 +2058,20 @@ export const make = Effect.gen(function* () {
         required: cloud,
         mergeQueue: cloud,
       };
-      return yield* githubDotCom
-        ? client
-            .PullRequestCore({ ...variables, branchRules: true })
-            .pipe(toleratingMissingPullRef(decodePullRequestCore))
-        : client
-            .PullRequestCoreEnterprise(variables)
-            .pipe(toleratingMissingPullRef(decodePullRequestCoreEnterprise));
+      if (!githubDotCom)
+        return yield* client
+          .PullRequestCoreEnterprise(variables)
+          .pipe(toleratingMissingPullRef(decodePullRequestCoreEnterprise));
+      const core = (requiredRules: boolean) =>
+        client
+          .PullRequestCore({ ...variables, branchRules: true, requiredRules })
+          .pipe(toleratingMissingPullRef(decodePullRequestCore));
+      if (yield* Cache.has(refusedRequiredRules, key)) return yield* core(false);
+      return yield* core(true).pipe(
+        Effect.catchIf(isRefusedRequiredRules, () =>
+          Cache.set(refusedRequiredRules, key, undefined).pipe(Effect.andThen(core(false))),
+        ),
+      );
     });
     const read = Effect.fn("GitHubPullRequestApi.readCoreWithChecks")(function* (
       detailedChecks: boolean,
@@ -2050,7 +2089,7 @@ export const make = Effect.gen(function* () {
         );
         core = {
           ...core,
-          ...pullRequestChecksFromContexts(all.contexts),
+          ...pullRequestChecksFromContexts(all.contexts, core.requiredCheckNames),
           checksTruncated: all.truncated,
         };
       }
