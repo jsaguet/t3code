@@ -97,12 +97,14 @@ const UNAVAILABLE_REQUIREMENT = {
 export function gitHubViewerPermissions(access: GitHubViewerAccess): PullRequestViewerPermissions {
   return {
     ...(access.canWrite ? { stackRebase: true } : {}),
+    // Editing falls back to the merge action as the sign of write access, so keep it when merge is withheld.
+    ...(access.canWrite && access.mergeBlocked === true ? { editChangeRequest: true } : {}),
     actions: [
       ...(access.canDeleteBranch === true ? (["delete-branch"] as const) : []),
       // Keep disabling available if the repository has since turned auto-merge off.
       ...(access.canWrite
         ? ([
-            "merge",
+            ...(access.mergeBlocked === true ? [] : (["merge"] as const)),
             ...(access.autoMergeAllowed && access.canMergeNow !== true
               ? (["enable-auto-merge"] as const)
               : []),
