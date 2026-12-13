@@ -1,6 +1,6 @@
 # T3 Code (Queued)
 
-An unofficial T3 Code build that shows GitHub's merge queue everywhere, not only on the PR detail page. Since nightly `v0.1.17-nightly.20261212.6120`, the official app itself shows a queued PR's position on its detail page, offers "Remove from queue", and sends ready PRs to the queue (upstream [#53898](https://github.com/pingdotgg/t3code/pull/53898)). This build is the latest T3 Code nightly plus two commits on the [`queued`](https://github.com/jsaguet/t3code/tree/queued) branch of this fork:
+An unofficial T3 Code build that shows GitHub's merge queue everywhere, not only on the PR detail page. Since nightly `v0.1.17-nightly.20261212.6120`, the official app itself shows a queued PR's position on its detail page, offers "Remove from queue", and sends ready PRs to the queue (upstream [#53898](https://github.com/pingdotgg/t3code/pull/53898)). This build is the latest T3 Code nightly plus six commits on the [`queued`](https://github.com/jsaguet/t3code/tree/queued) branch of this fork:
 
 1. This fork's update signal: the sidebar's update button lights up when there is something to rebuild, and its popover gives the command to run.
 2. This fork's own commit, which shows the queue everywhere else:
@@ -11,6 +11,10 @@ An unofficial T3 Code build that shows GitHub's merge queue everywhere, not only
    - an "Added to the merge queue at #n" toast when a merge enqueues;
    - removal from the queue for a stacked PR;
    - the queue position in the agents' `pull_request_read`, `pull_request_list` and `pull_request_merge` results.
+3. Upstream PR [#54620](https://github.com/pingdotgg/t3code/pull/54620), carried until it ships: no Merge button when branch rules block it (approval missing, outside a merge queue); auto-merge stays offered.
+4. Upstream PR [#28200](https://github.com/pingdotgg/t3code/pull/28200), carried until it ships: a PR watch waits for required checks that have not started yet (a `needs:` aggregate job), instead of saying "All N required checks passed" early ([#28183](https://github.com/pingdotgg/t3code/issues/28183)).
+5. A fork fix for the same false wake from a job skipped while the PR was a draft: while the ready-for-review run is still going, the old skipped result counts as pending (first half of [#51668](https://github.com/pingdotgg/t3code/issues/51668)).
+6. Hovering or clicking the Queued badge on a PR shows the PRs ahead of it in the queue, GitHub's time estimate and the checks on its merge group.
 
 You build the app on your own Mac from the published branch. It installs as `/Applications/T3 Code (Queued).app`, next to the official app, which stays installed. It never updates itself: its version (for example `0.1.14-preview.20261202.5597`) is a preview version, which upstream ships without an update feed.
 

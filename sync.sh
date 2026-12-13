@@ -111,14 +111,17 @@ if ! $skip_checks; then
   step "Testing the carried patch"
   (cd packages/source-control-github &&
     vp test run --config ../../vite.config.ts \
-      src/server/GitHubPullRequestApi.test.ts src/server/gitHubPullRequestJson.test.ts)
+      src/server/GitHubPullRequestApi.test.ts src/server/gitHubPullRequestJson.test.ts \
+      src/server/GitHubPullRequestProvider.test.ts src/server/gitHubMergeQueue.test.ts)
   (cd packages/client-runtime && vp test run src/state/pullRequests.test.ts)
-  (cd apps/server && vp test run src/mcp/toolkits/pullRequests/handlers.test.ts)
+  (cd apps/server && vp test run src/mcp/toolkits/pullRequests/handlers.test.ts \
+    src/orchestration-v2/pullRequestWatch.test.ts)
   (cd apps/web && vp test run src/components/ThreadStatusIndicators.test.ts \
     src/components/pullRequest/pullRequestPresentation.test.ts \
     src/components/pullRequest/pullRequestDetail.logic.test.ts \
     src/components/pullRequest/pullRequestList.logic.test.ts \
-    src/components/sidebar/queuedForkUpdate.logic.test.ts)
+    src/components/sidebar/queuedForkUpdate.logic.test.ts \
+    src/components/pullRequest/MergeQueueBadge.browser.test.tsx)
   # Upstream's one static check (format, lint, type errors), without its Astro check of the
   # marketing site, which the fork does not touch.
   echo "check (format, lint, types)"

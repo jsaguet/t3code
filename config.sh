@@ -7,9 +7,10 @@ UPSTREAM_TEAM_ID="ARK85ZXQ4Z"
 FORK_URL="https://github.com/jsaguet/t3code.git"
 FORK_BRANCH="queued"
 # Upstream PRs the fork carries, one fork commit each (its message ends with "Carried-PR: <n>").
-# When one lands in a nightly, the maintainer's sync.sh drops its commit. None today: upstream
-# #53898 superseded 34085 and 42599, and the fork's own "everywhere" commit builds on it.
-CARRIED_PRS=()
+# When one lands in a nightly, the maintainer's sync.sh drops its commit.
+#   54620  hide Merge when branch rules block it
+#   28200  PR watches wait for required checks that have not started yet
+CARRIED_PRS=(54620 28200)
 
 TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Optional, not committed: local.sh can set ROLE=maintainer, REPO_DIR and FORK_PUSH_ACCOUNT.
