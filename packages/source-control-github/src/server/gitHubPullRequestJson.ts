@@ -734,17 +734,34 @@ function toCheckEntries(raw: ReadonlyArray<CheckFields> | null | undefined): Rea
       newestRunNumber.set(key, runNumber);
     }
   };
+  // Fork: the newest still-running pull request run of each workflow.
+  const newestRunningRun = new Map<string, number>();
   for (const check of raw ?? []) {
     const run = check.workflowRun;
     if (run == null || !PULL_REQUEST_EVENTS.has(run.event)) continue;
     note(lineageOf(run), run.runNumber);
     note(`${lineageOf(run)} ${trimmed(check.name) ?? ""}`, run.runNumber);
+    if (
+      toCheckStatus(check) === "pending" &&
+      run.runNumber > (newestRunningRun.get(lineageOf(run)) ?? Number.NEGATIVE_INFINITY)
+    ) {
+      newestRunningRun.set(lineageOf(run), run.runNumber);
+    }
   }
   return (raw ?? []).flatMap((check) => {
     const name = trimmed(check.name) ?? trimmed(check.context);
     if (name === null) return [];
-    const status = toCheckStatus(check);
     const run = check.workflowRun;
+    // Fork: a job skipped by an older run (a draft-time `if:`) is pending while a newer run of its
+    // workflow is still going and has not created that job yet. Once the newer run ends
+    // without it, as with a renamed matrix job, the older result counts again.
+    const status =
+      toCheckStatus(check) === "skipped" &&
+      run != null &&
+      PULL_REQUEST_EVENTS.has(run.event) &&
+      run.runNumber < (newestRunningRun.get(lineageOf(run)) ?? Number.NEGATIVE_INFINITY)
+        ? "pending"
+        : toCheckStatus(check);
     if (status === "cancelled" && run != null) {
       // Branch protection names required checks, so only a newer same-name check replaces one.
       const replacedBy = check.isRequired === true ? `${lineageOf(run)} ${name}` : lineageOf(run);

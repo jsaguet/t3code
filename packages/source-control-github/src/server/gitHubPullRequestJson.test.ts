@@ -690,6 +690,39 @@ describe("pull request detail decoding", () => {
     ]);
   });
 
+  // regression: #51668 a job skipped while the pull request was a draft woke a watch as passed
+  // while the ready-for-review run had not created that job yet
+  it.each([
+    ["is still going", "IN_PROGRESS", null, "pending", "pending"],
+    ["finished without the job", "COMPLETED", "SUCCESS", "skipped", "passing"],
+  ])(
+    "judges a job an older run skipped by the newer run of its workflow, which %s",
+    (_label, status, conclusion, gateStatus, checksState) => {
+      const detail = detailOf([
+        inWorkflow({
+          name: "gate",
+          workflowName: "CI",
+          runNumber: 41,
+          conclusion: "SKIPPED",
+          isRequired: true,
+        }),
+        inWorkflow({ name: "build", workflowName: "CI", runNumber: 42, status, conclusion }),
+      ]);
+
+      expect(detail.checks.find((check) => check.name === "gate")?.status).toBe(gateStatus);
+      expect(detail.checksState).toBe(checksState);
+    },
+  );
+
+  it("keeps a skipped job skipped when only another workflow has a newer run going", () => {
+    const detail = detailOf([
+      inWorkflow({ name: "gate", workflowName: "CI", runNumber: 41, conclusion: "SKIPPED" }),
+      inWorkflow({ name: "lint", workflowName: "Lint", runNumber: 50, status: "IN_PROGRESS" }),
+    ]);
+
+    expect(detail.checks.find((check) => check.name === "gate")?.status).toBe("skipped");
+  });
+
   it.each([["a pull request run", "pull_request", "pull_request", "FAILURE", false, "failure"]])(
     "keeps an older run's check when the newer run is %s",
     (_label, olderEvent, newerEvent, conclusion, isRequired, status) => {
