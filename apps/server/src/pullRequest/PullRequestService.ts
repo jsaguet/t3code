@@ -4150,7 +4150,10 @@ const make = Effect.gen(function* () {
     // Detail does not carry review/check summaries. Keep the last summary observation.
     ...withoutMergeQueue(previous),
     // Detail reads queue membership, so a pull request that left the queue drops it here.
-    ...(detail.mergeQueue === undefined ? {} : { mergeQueue: detail.mergeQueue }),
+    ...(detail.mergeQueue === undefined
+      ? {}
+      : // Fork: the queue overview the detail carries stays out of summaries.
+        { mergeQueue: { state: detail.mergeQueue.state, position: detail.mergeQueue.position } }),
     provider: detail.provider,
     projectId: detail.projectId,
     repository: detail.repository,

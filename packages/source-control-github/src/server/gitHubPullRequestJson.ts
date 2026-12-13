@@ -554,7 +554,7 @@ function toMergeMethod(value: string | null | undefined): PullRequestMergeMethod
   }
 }
 
-const MERGE_QUEUE_STATES = {
+export const MERGE_QUEUE_STATES = {
   QUEUED: "queued",
   AWAITING_CHECKS: "awaiting-checks",
   MERGEABLE: "mergeable",
@@ -795,7 +795,7 @@ function rollupChecksState(
   ]);
 }
 
-function toChecks(
+export function toChecks(
   raw: ReadonlyArray<CheckFields> | null | undefined,
 ): ReadonlyArray<PullRequestCheck> {
   return dedupeChecks(toCheckEntries(raw));

@@ -1891,6 +1891,8 @@ export function PullRequestDetailPanel({
                 primaryAction={primaryAction}
                 autoMergeArmed={autoMergeArmed}
                 armedAutoMergeLabel={armedAutoMergeLabel}
+                mergeQueue={queue}
+                threadRef={threadRef}
                 pendingAutoMergeLabel={pendingAutoMergeLabel}
                 selectedMergeMethod={selectedMergeMethod}
                 selectedMergeMethodLabel={selectedMergeMethodLabel}

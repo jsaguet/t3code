@@ -2378,6 +2378,78 @@ layer("GitHubPullRequestApi.layer", (it) => {
       }),
   );
 
+  it.effect(
+    "adds the queue overview to a queued pull request's detail, and stands without it",
+    () =>
+      Effect.gen(function* () {
+        const queued = coreResponse({
+          isInMergeQueue: true,
+          mergeQueueEntry: { state: "AWAITING_CHECKS", position: 2 },
+        });
+        const overview = {
+          data: {
+            repository: {
+              pullRequest: {
+                mergeQueueEntry: {
+                  position: 2,
+                  estimatedTimeToMerge: 300,
+                  headCommit: null,
+                  mergeQueue: {
+                    entries: {
+                      nodes: [
+                        {
+                          position: 1,
+                          state: "MERGEABLE",
+                          pullRequest: {
+                            number: 5,
+                            title: "Ahead",
+                            url: "https://github.com/acme/web/pull/5",
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        };
+        const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+
+        route(["query PullRequestCore", queued], ["PullRequestMergeQueueOverview", overview]);
+        expect((yield* cli.getPullRequestDetail(pullRequestInput)).mergeQueue).toEqual({
+          state: "awaiting-checks",
+          position: 2,
+          ahead: [
+            {
+              state: "mergeable",
+              position: 1,
+              number: 5,
+              title: "Ahead",
+              url: "https://github.com/acme/web/pull/5",
+            },
+          ],
+          checks: [],
+          estimatedSecondsToMerge: 300,
+        });
+
+        route(["query PullRequestCore", queued]);
+        expect(
+          (yield* cli.getPullRequestDetail({ ...pullRequestInput, number: 8 })).mergeQueue,
+        ).toEqual({ state: "awaiting-checks", position: 2 });
+
+        mockedExecute.mockClear();
+        route(
+          ["query PullRequestCore", coreResponse()],
+          ["PullRequestMergeQueueOverview", overview],
+        );
+        expect(
+          (yield* cli.getPullRequestDetail({ ...pullRequestInput, number: 9 })).mergeQueue,
+        ).toBeUndefined();
+        expect(variablesOf("PullRequestMergeQueueOverview")).toEqual([]);
+      }),
+  );
+
   it.effect("enqueues the reviewed head when the repository disallows auto-merge", () =>
     Effect.gen(function* () {
       const answer = coreResponse({

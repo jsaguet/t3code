@@ -1,0 +1,59 @@
+# Fork: what is ahead of a queued pull request, and how its merge group's checks are going. Read on
+# github.com only, and only for a pull request the detail read found in a merge queue.
+query PullRequestMergeQueueOverview($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      mergeQueueEntry {
+        position
+        estimatedTimeToMerge
+        headCommit {
+          statusCheckRollup {
+            contexts(first: 100) {
+              nodes {
+                __typename
+                ... on StatusContext {
+                  context
+                  state
+                  targetUrl
+                  createdAt
+                  description
+                }
+                ... on CheckRun {
+                  name
+                  status
+                  conclusion
+                  startedAt
+                  completedAt
+                  detailsUrl
+                  checkSuite {
+                    workflowRun {
+                      event
+                      runNumber
+                      workflow {
+                        id
+                        name
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        mergeQueue {
+          entries(first: 50) {
+            nodes {
+              position
+              state
+              pullRequest {
+                number
+                title
+                url
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
