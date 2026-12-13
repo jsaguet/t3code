@@ -368,9 +368,33 @@ export const PullRequestVisibility = Schema.Literals(["public", "private"]);
 export type PullRequestVisibility = typeof PullRequestVisibility.Type;
 
 /** Where a pull request waits in the host's merge queue. */
-export const PullRequestMergeQueueEntry = Schema.Struct({
-  state: Schema.Literals(["queued", "awaiting-checks", "mergeable", "unmergeable", "locked"]),
+const PullRequestMergeQueueEntryState = Schema.Literals([
+  "queued",
+  "awaiting-checks",
+  "mergeable",
+  "unmergeable",
+  "locked",
+]);
+
+/** Fork: another pull request in the same merge queue. */
+export const PullRequestMergeQueueNeighbor = Schema.Struct({
+  state: PullRequestMergeQueueEntryState,
   position: NonNegativeInt,
+  number: PositiveInt,
+  title: Schema.String,
+  url: TrimmedNonEmptyString,
+});
+export type PullRequestMergeQueueNeighbor = typeof PullRequestMergeQueueNeighbor.Type;
+
+export const PullRequestMergeQueueEntry = Schema.Struct({
+  state: PullRequestMergeQueueEntryState,
+  position: NonNegativeInt,
+  /** Fork: the pull requests ahead in the queue, read on the detail of a queued pull request. */
+  ahead: Schema.optional(Schema.Array(PullRequestMergeQueueNeighbor)),
+  /** Fork: the checks on the queue's merge group for this pull request, read with `ahead`. */
+  checks: Schema.optional(Schema.Array(PullRequestCheck)),
+  /** Fork: GitHub's estimate, in seconds, read with `ahead`. */
+  estimatedSecondsToMerge: Schema.optional(NonNegativeInt),
 });
 export type PullRequestMergeQueueEntry = typeof PullRequestMergeQueueEntry.Type;
 

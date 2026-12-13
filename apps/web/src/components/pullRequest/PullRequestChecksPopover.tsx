@@ -57,7 +57,7 @@ function LazyChecksBody({
   return <ChecksBody checks={detailQuery.data.checks} threadRef={threadRef} />;
 }
 
-function ChecksBody({
+export function ChecksBody({
   checks,
   threadRef,
 }: {

@@ -79,6 +79,8 @@ import {
   type RepositoryMergeMethods,
 } from "./pullRequestReads.graphql.ts";
 import { PullRequestReviewsGraphQLGroup } from "./pullRequestReviews.graphql.ts";
+import { MergeQueueOverviewGraphQLGroup } from "./mergeQueueOverview.graphql.ts";
+import { toMergeQueueOverview } from "./gitHubMergeQueue.ts";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import {
@@ -1256,6 +1258,7 @@ const PullRequestGraphQLGroup = GraphQLGroup.merge(
   PullRequestReadsGraphQLGroup,
   PullRequestReviewsGraphQLGroup,
   PullRequestMutationsGraphQLGroup,
+  MergeQueueOverviewGraphQLGroup,
 ).middleware(GitHubGraphQlClient.GitHubGraphQlAuth);
 
 interface RestReadInput<A> {
@@ -1992,10 +1995,41 @@ export const make = Effect.gen(function* () {
         );
     const { core, repository } = yield* detail.pipe(graphql(target));
     const pr = repository?.pullRequest;
-    if (!githubDotCom || repository == null || pr == null) return core;
+    if (!githubDotCom || repository == null || pr == null) {
+      return yield* withMergeQueueOverview(input, core);
+    }
     const mergeCapabilities = yield* readPullRequestMergeCapabilities(target, repository, pr);
-    return { ...core, viewerAccess: { ...core.viewerAccess, mergeCapabilities } };
+    return yield* withMergeQueueOverview(input, {
+      ...core,
+      viewerAccess: { ...core.viewerAccess, mergeCapabilities },
+    });
   });
+
+  // Fork: a queued pull request's detail also says what is ahead of it and how its merge group's
+  // checks are going. The detail stands without it, so a failed read leaves it out.
+  const withMergeQueueOverview = (
+    input: {
+      readonly cwd: string;
+      readonly repository: string;
+      readonly host: string;
+      readonly number: number;
+    },
+    core: GitHubPullRequestCore,
+  ): Effect.Effect<GitHubPullRequestCore> => {
+    const queued = core.mergeQueue;
+    if (queued === undefined || normalizeHost(input.host) !== "github.com") {
+      return Effect.succeed(core);
+    }
+    const { owner, name } = parseRepositorySelector(input.repository);
+    return client.PullRequestMergeQueueOverview({ owner, name, number: input.number }).pipe(
+      graphql({ ...input, operation: "getPullRequestDetail", allowReserve: false }),
+      Effect.map((result) => {
+        const overview = toMergeQueueOverview(result, input.number);
+        return overview === undefined ? core : { ...core, mergeQueue: { ...queued, ...overview } };
+      }),
+      Effect.orElseSucceed(() => core),
+    );
+  };
 
   const workflowApprovalLimit = 1_000;
   const workflowApprovalReadError = (cwd: string, cause: unknown) =>

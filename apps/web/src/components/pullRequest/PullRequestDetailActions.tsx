@@ -2,8 +2,10 @@ import type {
   EnvironmentId,
   PullRequestAction,
   PullRequestMergeMethod,
+  PullRequestMergeQueueEntry,
   PullRequestRef,
   PullRequestUpdateMethod,
+  ScopedThreadRef,
 } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -24,6 +26,7 @@ import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Badge } from "../ui/badge";
+import { MergeQueueBadge } from "./MergeQueueBadge";
 import { Button } from "../ui/button";
 import {
   Menu,
@@ -223,6 +226,8 @@ export function PullRequestPrimaryAction({
   mergeBlockedReason,
   autoMergeArmed,
   armedAutoMergeLabel,
+  mergeQueue,
+  threadRef,
   pendingAutoMergeLabel,
   selectedMergeMethod,
   selectedMergeMethodLabel,
@@ -236,6 +241,9 @@ export function PullRequestPrimaryAction({
   mergeBlockedReason: string | null;
   autoMergeArmed: boolean;
   armedAutoMergeLabel: string;
+  /** Fork: a queued pull request's queue, whose overview the Queued badge opens. */
+  mergeQueue?: PullRequestMergeQueueEntry | undefined;
+  threadRef?: ScopedThreadRef | null;
   pendingAutoMergeLabel: string;
   selectedMergeMethod: PullRequestMergeMethod;
   selectedMergeMethodLabel: string;
@@ -251,15 +259,23 @@ export function PullRequestPrimaryAction({
   return (
     <>
       {autoMergeArmed && primaryAction !== "auto-merge-armed" ? (
-        <SharedTooltipTrigger
-          render={
-            <Badge size="control" variant="info" role="img" aria-label={armedAutoMergeLabel}>
-              <PullRequestGlyph.merged aria-hidden className="size-3.5" />
-              <span className="@max-[30rem]/pr-header:hidden">{armedAutoMergeLabel}</span>
-            </Badge>
-          }
-          label={gt`${{ label: armedAutoMergeLabel }}: the host will merge this on its own once its requirements are met`}
-        />
+        mergeQueue?.ahead !== undefined ? (
+          <MergeQueueBadge
+            label={armedAutoMergeLabel}
+            queue={mergeQueue}
+            threadRef={threadRef ?? null}
+          />
+        ) : (
+          <SharedTooltipTrigger
+            render={
+              <Badge size="control" variant="info" role="img" aria-label={armedAutoMergeLabel}>
+                <PullRequestGlyph.merged aria-hidden className="size-3.5" />
+                <span className="@max-[30rem]/pr-header:hidden">{armedAutoMergeLabel}</span>
+              </Badge>
+            }
+            label={gt`${{ label: armedAutoMergeLabel }}: the host will merge this on its own once its requirements are met`}
+          />
+        )
       ) : null}
       {primaryAction === "resolve" ? (
         resolveConflicts
@@ -343,15 +359,23 @@ export function PullRequestPrimaryAction({
           }
         />
       ) : primaryAction === "auto-merge-armed" ? (
-        <SharedTooltipTrigger
-          render={
-            <Badge size="control" variant="info" role="img" aria-label={armedAutoMergeLabel}>
-              <PullRequestGlyph.merged aria-hidden className="size-3.5" />
-              <span className="@max-[30rem]/pr-header:hidden">{armedAutoMergeLabel}</span>
-            </Badge>
-          }
-          label={gt`${{ label: armedAutoMergeLabel }}: the host will merge this on its own once its requirements are met`}
-        />
+        mergeQueue?.ahead !== undefined ? (
+          <MergeQueueBadge
+            label={armedAutoMergeLabel}
+            queue={mergeQueue}
+            threadRef={threadRef ?? null}
+          />
+        ) : (
+          <SharedTooltipTrigger
+            render={
+              <Badge size="control" variant="info" role="img" aria-label={armedAutoMergeLabel}>
+                <PullRequestGlyph.merged aria-hidden className="size-3.5" />
+                <span className="@max-[30rem]/pr-header:hidden">{armedAutoMergeLabel}</span>
+              </Badge>
+            }
+            label={gt`${{ label: armedAutoMergeLabel }}: the host will merge this on its own once its requirements are met`}
+          />
+        )
       ) : primaryAction === "merge" ? (
         <SharedTooltipTrigger
           render={
