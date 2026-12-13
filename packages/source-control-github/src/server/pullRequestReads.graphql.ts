@@ -104,11 +104,11 @@ export const RepositoryMergeMethods = Schema.Struct({
 export interface RepositoryMergeMethods extends Schema.Struct.Type<typeof RepositoryMergeMethods.fields> {}
 
 /** Branch protection rules that are enforced on the viewer. */
-export const RefUpdateRule = Schema.Struct({
+export const RefUpdateRuleRefUpdateRule = Schema.Struct({
   /** Are merge commits prohibited from being pushed to this branch. */
   requiresLinearHistory: Schema.Boolean
 })
-export interface RefUpdateRule extends Schema.Struct.Type<typeof RefUpdateRule.fields> {}
+export interface RefUpdateRuleRefUpdateRule extends Schema.Struct.Type<typeof RefUpdateRuleRefUpdateRule.fields> {}
 
 /**
  * `fragment PullRequestLinearHistory on Ref`
@@ -117,7 +117,7 @@ export interface RefUpdateRule extends Schema.Struct.Type<typeof RefUpdateRule.f
  */
 export const PullRequestLinearHistory = Schema.Struct({
   /** Branch protection rules that are viewable by non-admins */
-  refUpdateRule: Schema.NullOr(RefUpdateRule)
+  refUpdateRule: Schema.NullOr(RefUpdateRuleRefUpdateRule)
 })
 export interface PullRequestLinearHistory extends Schema.Struct.Type<typeof PullRequestLinearHistory.fields> {}
 
@@ -430,6 +430,8 @@ export const PullRequestCoreFields = Schema.Struct({
   mergeQueueRemovals: Schema.optionalKey(PullRequestTimelineItemsConnection),
   /** Indicates whether the pull request is in a merge queue */
   isInMergeQueue: Schema.Boolean,
+  /** Indicates whether the pull request's base ref has a merge queue enabled. */
+  isMergeQueueEnabled: Schema.optionalKey(Schema.Boolean),
   /** The merge queue entry of the pull request in the base branch's merge queue */
   mergeQueueEntry: Schema.NullOr(MergeQueueEntry),
   /** Check if the current viewer can update this object. */
@@ -462,22 +464,22 @@ export const PullRequestParameters = Schema.Struct({
 export interface PullRequestParameters extends Schema.Struct.Type<typeof PullRequestParameters.fields> {}
 
 /** Types which can be parameters for `RepositoryRule` objects. */
-export const RuleParametersOther = Schema.Struct({
+export const PullRequestMergeRulesNodesParametersRuleParametersOther = Schema.Struct({
   __typename: GraphQL.otherTypename<Shared.Typename.RuleParameters>()(["PullRequestParameters"])
 })
-export interface RuleParametersOther extends Schema.Struct.Type<typeof RuleParametersOther.fields> {}
+export interface PullRequestMergeRulesNodesParametersRuleParametersOther extends Schema.Struct.Type<typeof PullRequestMergeRulesNodesParametersRuleParametersOther.fields> {}
 
 /** A repository rule. */
-export const RepositoryRule = Schema.Struct({
+export const PullRequestMergeRulesNodesRepositoryRule = Schema.Struct({
   /** The type of rule. */
   type: GraphQL.enumLiterals(Shared.RepositoryRuleType.literals),
   /** The parameters for this rule. */
   parameters: Schema.NullOr(Schema.Union([
     PullRequestParameters,
-    RuleParametersOther
+    PullRequestMergeRulesNodesParametersRuleParametersOther
   ]))
 })
-export interface RepositoryRule extends Schema.Struct.Type<typeof RepositoryRule.fields> {}
+export interface PullRequestMergeRulesNodesRepositoryRule extends Schema.Struct.Type<typeof PullRequestMergeRulesNodesRepositoryRule.fields> {}
 
 /**
  * `fragment PullRequestMergeRules on RepositoryRuleConnection`
@@ -486,7 +488,7 @@ export interface RepositoryRule extends Schema.Struct.Type<typeof RepositoryRule
  */
 export const PullRequestMergeRules = Schema.Struct({
   /** A list of nodes. */
-  nodes: Schema.NullOr(Schema.Array(Schema.NullOr(RepositoryRule))),
+  nodes: Schema.NullOr(Schema.Array(Schema.NullOr(PullRequestMergeRulesNodesRepositoryRule))),
   /** Information to aid in pagination. */
   pageInfo: ContextsPageInfoPageInfo
 })
@@ -651,6 +653,54 @@ export const Comparison = Schema.Struct({
 })
 export interface Comparison extends Schema.Struct.Type<typeof Comparison.fields> {}
 
+/** Branch protection rules that are enforced on the viewer. */
+export const RequiredCheckRuleRefUpdateRule = Schema.Struct({
+  /** List of required status check contexts that must pass for commits to be accepted to matching branches. */
+  requiredStatusCheckContexts: Schema.NullOr(Schema.Array(Schema.NullOr(Schema.String)))
+})
+export interface RequiredCheckRuleRefUpdateRule extends Schema.Struct.Type<typeof RequiredCheckRuleRefUpdateRule.fields> {}
+
+/** Required status check */
+export const StatusCheckConfiguration = Schema.Struct({
+  /** The status check context name that must be present on the commit. */
+  context: Schema.String
+})
+export interface StatusCheckConfiguration extends Schema.Struct.Type<typeof StatusCheckConfiguration.fields> {}
+
+/**
+ * Choose which status checks must pass before the ref is updated. When enabled,
+ * commits must first be pushed to another ref where the checks pass.
+ */
+export const RequiredStatusChecksParameters = Schema.Struct({
+  __typename: Schema.Literal("RequiredStatusChecksParameters"),
+  /** Status checks that are required. */
+  requiredStatusChecks: Schema.Array(StatusCheckConfiguration)
+})
+export interface RequiredStatusChecksParameters extends Schema.Struct.Type<typeof RequiredStatusChecksParameters.fields> {}
+
+/** Types which can be parameters for `RepositoryRule` objects. */
+export const RequiredCheckRulesNodesParametersRuleParametersOther = Schema.Struct({
+  __typename: GraphQL.otherTypename<Shared.Typename.RuleParameters>()(["RequiredStatusChecksParameters"])
+})
+export interface RequiredCheckRulesNodesParametersRuleParametersOther extends Schema.Struct.Type<typeof RequiredCheckRulesNodesParametersRuleParametersOther.fields> {}
+
+/** A repository rule. */
+export const RequiredCheckRulesNodesRepositoryRule = Schema.Struct({
+  /** The parameters for this rule. */
+  parameters: Schema.NullOr(Schema.Union([
+    RequiredStatusChecksParameters,
+    RequiredCheckRulesNodesParametersRuleParametersOther
+  ]))
+})
+export interface RequiredCheckRulesNodesRepositoryRule extends Schema.Struct.Type<typeof RequiredCheckRulesNodesRepositoryRule.fields> {}
+
+/** The connection type for RepositoryRule. */
+export const RepositoryRuleConnection = Schema.Struct({
+  /** A list of nodes. */
+  nodes: Schema.NullOr(Schema.Array(Schema.NullOr(RequiredCheckRulesNodesRepositoryRule)))
+})
+export interface RepositoryRuleConnection extends Schema.Struct.Type<typeof RepositoryRuleConnection.fields> {}
+
 /** Represents a Git reference. */
 export const PullRequestCoreRepositoryPullRequestBaseRefRef = Schema.Struct({
   /** Compares the current ref as a base ref to another head ref, if the comparison can be made. */
@@ -658,97 +708,19 @@ export const PullRequestCoreRepositoryPullRequestBaseRefRef = Schema.Struct({
   /** A list of rules from active Repository and Organization rulesets that apply to this ref. */
   rules: Schema.optionalKey(Schema.NullOr(PullRequestMergeRules)),
   /** Branch protection rules that are viewable by non-admins */
-  refUpdateRule: Schema.optionalKey(Schema.NullOr(RefUpdateRule))
+  refUpdateRule: Schema.optionalKey(Schema.NullOr(RefUpdateRuleRefUpdateRule)),
+  /** Branch protection rules that are viewable by non-admins */
+  requiredCheckRule: Schema.optionalKey(Schema.NullOr(RequiredCheckRuleRefUpdateRule)),
+  /** A list of rules from active Repository and Organization rulesets that apply to this ref. */
+  requiredCheckRules: Schema.optionalKey(Schema.NullOr(RepositoryRuleConnection))
 })
 export interface PullRequestCoreRepositoryPullRequestBaseRefRef extends Schema.Struct.Type<typeof PullRequestCoreRepositoryPullRequestBaseRefRef.fields> {}
 
 /** A repository pull request. */
 export const PullRequestCoreRepositoryPullRequestPullRequest = Schema.Struct({
-<<<<<<< HEAD
   ...PullRequestCoreFields.fields,
   /** The stack this Pull Request belongs to, or null if it is not part of a stack */
   stack: Schema.optionalKey(Schema.NullOr(PullRequestStack)),
-=======
-  /** Identifies the pull request number. */
-  number: Shared.Int,
-  /** Identifies the pull request title. */
-  title: Schema.String,
-  /** The HTTP URL for this pull request. */
-  url: Shared.URI,
-  /** The body as Markdown. */
-  body: Schema.String,
-  /** Identifies the state of the pull request. */
-  state: GraphQL.enumLiterals(Shared.PullRequestState.literals),
-  /** Identifies if the pull request is a draft. */
-  isDraft: Schema.Boolean,
-  /** Whether or not the pull request can be merged based on the existence of merge conflicts. */
-  mergeable: GraphQL.enumLiterals(Shared.MergeableState.literals),
-  /** Detailed information about the current pull request merge state status. */
-  mergeStateStatus: GraphQL.enumLiterals(Shared.MergeStateStatus.literals),
-  /** The current status of this pull request with respect to code review. */
-  reviewDecision: Schema.NullOr(GraphQL.enumLiterals(Shared.PullRequestReviewDecision.literals)),
-  /** The number of additions in this pull request. */
-  additions: Shared.Int,
-  /** The number of deletions in this pull request. */
-  deletions: Shared.Int,
-  /** The number of changed files in this pull request. */
-  changedFiles: Shared.Int,
-  /** Identifies the date and time when the object was created. */
-  createdAt: Shared.DateTime,
-  /** Identifies the date and time when the object was last updated. */
-  updatedAt: Shared.DateTime,
-  /** The date and time that the pull request was merged. */
-  mergedAt: Schema.NullOr(Shared.DateTime),
-  /** The commit that was created when this pull request was merged. */
-  mergeCommit: Schema.NullOr(MergeCommitCommit),
-  /** The actor who merged the pull request. */
-  mergedBy: Schema.NullOr(Schema.Union([
-    MergedByUser,
-    ActorOther
-  ])),
-  /** Identifies the date and time when the object was closed. */
-  closedAt: Schema.NullOr(Shared.DateTime),
-  /** Identifies the name of the head Ref associated with the pull request, even if the ref has been deleted. */
-  headRefName: Schema.String,
-  /** Identifies the name of the base Ref associated with the pull request, even if the ref has been deleted. */
-  baseRefName: Schema.String,
-  /** Identifies the oid of the head ref associated with the pull request, even if the ref has been deleted. */
-  headRefOid: Shared.GitObjectID,
-  /** The head and base repositories are different. */
-  isCrossRepository: Schema.Boolean,
-  /** Indicates whether maintainers can modify the pull request. */
-  maintainerCanModify: Schema.Boolean,
-  /** The owner of the repository associated with this pull request's head Ref. */
-  headRepositoryOwner: Schema.NullOr(RepositoryOwner),
-  /** The repository associated with this pull request's head Ref. */
-  headRepository: Schema.NullOr(PullRequestCoreRepositoryPullRequestHeadRepositoryRepository),
-  /** Identifies the head Ref associated with the pull request. */
-  headRef: Schema.NullOr(HeadRefRef),
-  /** The actor who authored the comment. */
-  author: Schema.NullOr(Schema.Union([
-    AuthorUser,
-    ActorOther
-  ])),
-  /** Returns the auto-merge request object if one exists for this pull request. */
-  autoMergeRequest: Schema.NullOr(AutoMergeRequest),
-  /** A list of events, comments, commits, etc. associated with the pull request. */
-  mergeQueueRemovals: Schema.optionalKey(PullRequestTimelineItemsConnection),
-  /** Indicates whether the pull request is in a merge queue */
-  isInMergeQueue: Schema.Boolean,
-  /** Indicates whether the pull request's base ref has a merge queue enabled. */
-  isMergeQueueEnabled: Schema.optionalKey(Schema.Boolean),
-  /** The merge queue entry of the pull request in the base branch's merge queue */
-  mergeQueueEntry: Schema.NullOr(MergeQueueEntry),
-  /** Check if the current viewer can update this object. */
-  viewerCanUpdate: Schema.Boolean,
-  /** Did the viewer author this comment. */
-  viewerDidAuthor: Schema.Boolean,
-  /**
-   * Whether or not the viewer can update the head ref of this PR, by merging or rebasing the base ref.
-   * If the head ref is up to date or unable to be updated by this user, this will return false.
-   */
-  viewerCanUpdateBranch: Schema.Boolean,
->>>>>>> 96cbb84d58 (fork(queued): show merge queue status and actions everywhere)
   /** Identifies the base Ref associated with the pull request. */
   baseRef: Schema.NullOr(PullRequestCoreRepositoryPullRequestBaseRefRef)
 })
@@ -777,15 +749,16 @@ export const PullRequestCore = GraphQL.query("PullRequestCore", {
       { name: "required", body: "Boolean!" },
       { name: "requestedReviewers", body: "Int!" },
       { name: "detailedChecks", body: "Boolean!" },
+      { name: "requiredRules", body: "Boolean!" },
       { name: "mergeQueue", body: "Boolean!" },
       { name: "branchRules", body: "Boolean!" }
     ],
     selections: [
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){...RepositoryMergeMethods autoMergeAllowed viewerPermission pullRequest(number:$", "number", "){...", "PullRequestCoreFields", " stack@include(if:$", "branchRules", "){baseRefName}baseRef{compare(headRef:$", "headRef", "){behindBy}rules(first:100)@include(if:$", "branchRules", "){...PullRequestMergeRules}...PullRequestLinearHistory@include(if:$", "branchRules", ")}}}"] }
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){...RepositoryMergeMethods autoMergeAllowed viewerPermission pullRequest(number:$", "number", "){...", "PullRequestCoreFields", " stack@include(if:$", "branchRules", "){baseRefName}baseRef{compare(headRef:$", "headRef", "){behindBy}rules(first:100)@include(if:$", "branchRules", "){...PullRequestMergeRules}...PullRequestLinearHistory@include(if:$", "branchRules", ")requiredCheckRule:refUpdateRule@include(if:$", "requiredRules", "){requiredStatusCheckContexts}requiredCheckRules:rules(first:100)@include(if:$", "requiredRules", "){nodes{parameters{__typename...on RequiredStatusChecksParameters{requiredStatusChecks{context}}}}}}}}"] }
     ],
     fragments: [
       { name: "RepositoryMergeMethods", body: ["on Repository{mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}"] },
-      { name: "PullRequestCoreFields", body: ["on PullRequest{number title url body state isDraft mergeable mergeStateStatus reviewDecision additions deletions changedFiles createdAt updatedAt mergedAt mergeCommit{oid}mergedBy{__typename login avatarUrl...on User{name}}closedAt headRefName baseRefName headRefOid isCrossRepository maintainerCanModify headRepositoryOwner{__typename login}headRepository{nameWithOwner viewerPermission}headRef{id}author{__typename login avatarUrl...on User{id name}}autoMergeRequest{mergeMethod}mergeQueueRemovals:timelineItems(last:1 itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])@include(if:$", "mergeQueue", "){nodes{__typename...on RemovedFromMergeQueueEvent{id createdAt reason}}}isInMergeQueue mergeQueueEntry{state position}viewerCanUpdate viewerDidAuthor viewerCanUpdateBranch reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on User{login name}...on Bot{login}...on Team{slug combinedSlug teamName:name teamAvatarUrl:avatarUrl}}}}labels(first:100){nodes{name color description}}commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100)@include(if:$", "detailedChecks", "){nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}}}}}}"] },
+      { name: "PullRequestCoreFields", body: ["on PullRequest{number title url body state isDraft mergeable mergeStateStatus reviewDecision additions deletions changedFiles createdAt updatedAt mergedAt mergeCommit{oid}mergedBy{__typename login avatarUrl...on User{name}}closedAt headRefName baseRefName headRefOid isCrossRepository maintainerCanModify headRepositoryOwner{__typename login}headRepository{nameWithOwner viewerPermission}headRef{id}author{__typename login avatarUrl...on User{id name}}autoMergeRequest{mergeMethod}mergeQueueRemovals:timelineItems(last:1 itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])@include(if:$", "mergeQueue", "){nodes{__typename...on RemovedFromMergeQueueEvent{id createdAt reason}}}isInMergeQueue isMergeQueueEnabled@include(if:$", "mergeQueue", ")mergeQueueEntry{state position}viewerCanUpdate viewerDidAuthor viewerCanUpdateBranch reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on User{login name}...on Bot{login}...on Team{slug combinedSlug teamName:name teamAvatarUrl:avatarUrl}}}}labels(first:100){nodes{name color description}}commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100)@include(if:$", "detailedChecks", "){nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}}}}}}"] },
       { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}}}pageInfo{hasNextPage endCursor}}"] },
       { name: "PullRequestLinearHistory", body: ["on Ref{refUpdateRule{requiresLinearHistory}}"] },
       { name: "CheckContext", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}...on CheckRun{name status conclusion startedAt completedAt detailsUrl isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")checkSuite{workflowRun{event runNumber workflow{id name}}}}}"] }
@@ -799,6 +772,7 @@ export const PullRequestCore = GraphQL.query("PullRequestCore", {
     required: Schema.Boolean,
     requestedReviewers: Shared.Int,
     detailedChecks: Schema.Boolean,
+    requiredRules: Schema.Boolean,
     mergeQueue: Schema.Boolean,
     branchRules: Schema.Boolean
   },
@@ -853,15 +827,11 @@ export const PullRequestCoreEnterprise = GraphQL.query("PullRequestCoreEnterpris
       { name: "mergeQueue", body: "Boolean!" }
     ],
     selections: [
-<<<<<<< HEAD
       { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){...RepositoryMergeMethods autoMergeAllowed viewerPermission pullRequest(number:$", "number", "){...", "PullRequestCoreFields", " baseRef{compare(headRef:$", "headRef", "){behindBy}}}}"] }
-=======
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed autoMergeAllowed viewerPermission pullRequest(number:$", "number", "){number title url body state isDraft mergeable mergeStateStatus reviewDecision additions deletions changedFiles createdAt updatedAt mergedAt mergeCommit{oid}mergedBy{__typename login avatarUrl...on User{name}}closedAt headRefName baseRefName headRefOid isCrossRepository maintainerCanModify headRepositoryOwner{__typename login}headRepository{nameWithOwner viewerPermission}headRef{id}author{__typename login avatarUrl...on User{id name}}autoMergeRequest{mergeMethod}mergeQueueRemovals:timelineItems(last:1 itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])@include(if:$", "mergeQueue", "){nodes{__typename...on RemovedFromMergeQueueEvent{id createdAt reason}}}isInMergeQueue isMergeQueueEnabled@include(if:$", "mergeQueue", ")mergeQueueEntry{state position}viewerCanUpdate viewerDidAuthor viewerCanUpdateBranch baseRef{compare(headRef:$", "headRef", "){behindBy}}reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on User{login name}...on Bot{login}...on Team{slug combinedSlug teamName:name teamAvatarUrl:avatarUrl}}}}labels(first:100){nodes{name color description}}commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}}}}}}}"] }
->>>>>>> 96cbb84d58 (fork(queued): show merge queue status and actions everywhere)
     ],
     fragments: [
       { name: "RepositoryMergeMethods", body: ["on Repository{mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}"] },
-      { name: "PullRequestCoreFields", body: ["on PullRequest{number title url body state isDraft mergeable mergeStateStatus reviewDecision additions deletions changedFiles createdAt updatedAt mergedAt mergeCommit{oid}mergedBy{__typename login avatarUrl...on User{name}}closedAt headRefName baseRefName headRefOid isCrossRepository maintainerCanModify headRepositoryOwner{__typename login}headRepository{nameWithOwner viewerPermission}headRef{id}author{__typename login avatarUrl...on User{id name}}autoMergeRequest{mergeMethod}mergeQueueRemovals:timelineItems(last:1 itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])@include(if:$", "mergeQueue", "){nodes{__typename...on RemovedFromMergeQueueEvent{id createdAt reason}}}isInMergeQueue mergeQueueEntry{state position}viewerCanUpdate viewerDidAuthor viewerCanUpdateBranch reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on User{login name}...on Bot{login}...on Team{slug combinedSlug teamName:name teamAvatarUrl:avatarUrl}}}}labels(first:100){nodes{name color description}}commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100)@include(if:$", "detailedChecks", "){nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}}}}}}"] },
+      { name: "PullRequestCoreFields", body: ["on PullRequest{number title url body state isDraft mergeable mergeStateStatus reviewDecision additions deletions changedFiles createdAt updatedAt mergedAt mergeCommit{oid}mergedBy{__typename login avatarUrl...on User{name}}closedAt headRefName baseRefName headRefOid isCrossRepository maintainerCanModify headRepositoryOwner{__typename login}headRepository{nameWithOwner viewerPermission}headRef{id}author{__typename login avatarUrl...on User{id name}}autoMergeRequest{mergeMethod}mergeQueueRemovals:timelineItems(last:1 itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])@include(if:$", "mergeQueue", "){nodes{__typename...on RemovedFromMergeQueueEvent{id createdAt reason}}}isInMergeQueue isMergeQueueEnabled@include(if:$", "mergeQueue", ")mergeQueueEntry{state position}viewerCanUpdate viewerDidAuthor viewerCanUpdateBranch reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on User{login name}...on Bot{login}...on Team{slug combinedSlug teamName:name teamAvatarUrl:avatarUrl}}}}labels(first:100){nodes{name color description}}commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100)@include(if:$", "detailedChecks", "){nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}}}}}}"] },
       { name: "CheckContext", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}...on CheckRun{name status conclusion startedAt completedAt detailsUrl isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")checkSuite{workflowRun{event runNumber workflow{id name}}}}}"] }
     ]
   },
@@ -2058,13 +2028,24 @@ export declare namespace PullRequestMergeMessage {
   export type Result = typeof PullRequestMergeMessage.result.Type
 }
 
+/** Represents a Git reference. */
+export const PullRequestActionStateRepositoryPullRequestBaseRefRef = Schema.Struct({
+  /** Compares the current ref as a base ref to another head ref, if the comparison can be made. */
+  compare: Schema.NullOr(Comparison),
+  /** A list of rules from active Repository and Organization rulesets that apply to this ref. */
+  rules: Schema.optionalKey(Schema.NullOr(PullRequestMergeRules)),
+  /** Branch protection rules that are viewable by non-admins */
+  refUpdateRule: Schema.optionalKey(Schema.NullOr(RefUpdateRuleRefUpdateRule))
+})
+export interface PullRequestActionStateRepositoryPullRequestBaseRefRef extends Schema.Struct.Type<typeof PullRequestActionStateRepositoryPullRequestBaseRefRef.fields> {}
+
 /** A repository pull request. */
 export const PullRequestActionStateRepositoryPullRequestPullRequest = Schema.Struct({
   ...PullRequestActionFields.fields,
   /** The stack this Pull Request belongs to, or null if it is not part of a stack */
   stack: Schema.optionalKey(Schema.NullOr(PullRequestStack)),
   /** Identifies the base Ref associated with the pull request. */
-  baseRef: Schema.NullOr(PullRequestCoreRepositoryPullRequestBaseRefRef)
+  baseRef: Schema.NullOr(PullRequestActionStateRepositoryPullRequestBaseRefRef)
 })
 export interface PullRequestActionStateRepositoryPullRequestPullRequest extends Schema.Struct.Type<typeof PullRequestActionStateRepositoryPullRequestPullRequest.fields> {}
 

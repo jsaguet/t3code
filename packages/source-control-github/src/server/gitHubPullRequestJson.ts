@@ -1158,12 +1158,15 @@ export interface GitHubPullRequestCore extends GitHubPullRequestDetail {
   };
   readonly comparison: GitHubBaseComparison | null;
   readonly checksTruncated: boolean;
+  readonly requiredCheckNames: ReadonlyArray<string>;
 }
 
+type CorePullRequest = NonNullable<
+  NonNullable<PullRequestCore.Result["repository"]>["pullRequest"]
+>;
+
 type CoreRequestedReviewer = NonNullable<
-  NonNullable<
-    NonNullable<NonNullable<PullRequestCore.Result["repository"]>["pullRequest"]>["reviewRequests"]
-  >["nodes"]
+  NonNullable<CorePullRequest["reviewRequests"]>["nodes"]
 >[number];
 
 export function applyPullRequestMergeRules(
@@ -1193,6 +1196,18 @@ export function toRepositoryMergeCapabilities(
   };
 }
 
+function toRequiredCheckNames(baseRef: CorePullRequest["baseRef"]): ReadonlyArray<string> {
+  const names = [
+    ...(baseRef?.requiredCheckRule?.requiredStatusCheckContexts ?? []),
+    ...nodesOf(baseRef?.requiredCheckRules).flatMap(({ parameters }) =>
+      parameters?.__typename === "RequiredStatusChecksParameters"
+        ? parameters.requiredStatusChecks.map((check) => check.context)
+        : [],
+    ),
+  ];
+  return [...new Set(names.flatMap((name) => trimmed(name) ?? []))];
+}
+
 export function toPullRequestCore(result: PullRequestCore.Result): GitHubPullRequestCore | null {
   const repository = result.repository;
   const pr = repository?.pullRequest;
@@ -1200,6 +1215,22 @@ export function toPullRequestCore(result: PullRequestCore.Result): GitHubPullReq
   const rollup = nodesOf(pr.commits)[0]?.commit.statusCheckRollup;
   const contexts = rollup?.contexts;
   const removal = nodesOf(pr.mergeQueueRemovals).at(-1);
+  // Without access to individual check runs, only the rollup's overall state is known.
+  const statusCheckRollup: ReadonlyArray<GitHubCheckContext> =
+    rollup != null && contexts === undefined
+      ? [
+          {
+            context: "Overall check status",
+            state: rollup.state,
+            description: "Individual checks are unavailable with the current GitHub credential.",
+            targetUrl: `${pr.url}/checks`,
+          },
+        ]
+      : toCheckContexts(nodesOf(contexts));
+  // Rules are read as they are now, which says nothing of a pull request already settled. Required
+  // check names cannot be matched against the overall state alone.
+  const requiredCheckNames =
+    pr.state === "OPEN" && contexts !== undefined ? toRequiredCheckNames(pr.baseRef) : [];
   return {
     ...(removal === undefined || !("id" in removal)
       ? {}
@@ -1234,19 +1265,9 @@ export function toPullRequestCore(result: PullRequestCore.Result): GitHubPullReq
               ],
       ),
       labels: nodesOf(pr.labels),
-      statusCheckRollup:
-        rollup != null && contexts === undefined
-          ? [
-              {
-                context: "Overall check status",
-                state: rollup.state,
-                description:
-                  "Individual checks are unavailable with the current GitHub credential.",
-                targetUrl: `${pr.url}/checks`,
-              },
-            ]
-          : toCheckContexts(nodesOf(contexts)),
+      statusCheckRollup,
     }),
+    ...pullRequestChecksFromContexts(statusCheckRollup, requiredCheckNames),
     headRepositoryNameWithOwner: trimmed(pr.headRepository?.nameWithOwner),
     maintainerCanModify: pr.maintainerCanModify,
     canEditMaintainerEdits:
@@ -1280,6 +1301,7 @@ export function toPullRequestCore(result: PullRequestCore.Result): GitHubPullReq
             viewerCanUpdate: pr.viewerCanUpdateBranch,
           },
     checksTruncated: contexts?.pageInfo.hasNextPage === true,
+    requiredCheckNames,
   };
 }
 
@@ -1438,11 +1460,38 @@ export function toPullRequestCheckContextsPage(
   };
 }
 
-export function pullRequestChecksFromContexts(contexts: ReadonlyArray<GitHubCheckContext>): {
+/**
+ * A check the base branch requires is matched by exact name and appears on the head only once it
+ * starts (a job with `needs:`), so a required name no context carries yet is still pending. A head
+ * with no context at all stays empty, so a watch can still tell that no check ever reported.
+ */
+export function pullRequestChecksFromContexts(
+  contexts: ReadonlyArray<GitHubCheckContext>,
+  requiredCheckNames: ReadonlyArray<string>,
+): {
   readonly checks: ReadonlyArray<PullRequestCheck>;
   readonly checksState: PullRequestChecksState | null;
 } {
-  return { checks: toChecks(contexts), checksState: rollupChecksState(contexts) };
+  const checks = toChecks(contexts);
+  const checksState = rollupChecksState(contexts);
+  if (contexts.length === 0) return { checks, checksState };
+  // Raw names, since deduping prefixes same-named jobs of different workflows with the workflow. A
+  // context GitHub calls not required is another app's namesake of an app-bound requirement.
+  const started = new Set(
+    contexts.flatMap((c) =>
+      c.isRequired === false ? [] : [trimmed(c.name) ?? trimmed(c.context)],
+    ),
+  );
+  const missing = requiredCheckNames.flatMap((name) =>
+    started.has(name)
+      ? []
+      : [{ name, status: "pending", description: null, url: null, required: true } as const],
+  );
+  if (missing.length === 0) return { checks, checksState };
+  return {
+    checks: [...checks, ...missing],
+    checksState: checksState === "failing" ? "failing" : "pending",
+  };
 }
 
 export interface GitHubReviewThreadComments {

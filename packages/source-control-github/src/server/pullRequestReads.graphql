@@ -199,6 +199,7 @@ query PullRequestCore(
   $required: Boolean!
   $requestedReviewers: Int!
   $detailedChecks: Boolean!
+  $requiredRules: Boolean!
   $mergeQueue: Boolean!
   $branchRules: Boolean!
 ) {
@@ -219,6 +220,22 @@ query PullRequestCore(
           ...PullRequestMergeRules
         }
         ...PullRequestLinearHistory @include(if: $branchRules)
+        # Required checks of branch protection and rulesets, on github.com only like `isRequired`. A
+        # required check not created on the head yet (a `needs:` job) is in no rollup context.
+        requiredCheckRule: refUpdateRule @include(if: $requiredRules) {
+          requiredStatusCheckContexts
+        }
+        requiredCheckRules: rules(first: 100) @include(if: $requiredRules) {
+          nodes {
+            parameters {
+              ... on RequiredStatusChecksParameters {
+                requiredStatusChecks {
+                  context
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
