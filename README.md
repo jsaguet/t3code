@@ -5,6 +5,7 @@ An unofficial T3 Code build that shows GitHub's merge queue everywhere, not only
 1. This fork's update signal: the sidebar's update button lights up when there is something to rebuild, and its popover gives the command to run.
 2. This fork's own commit, which shows the queue everywhere else:
    - the queued icon in place of the open icon on PR list rows, Linked Items rows, the thread's PR mini list, the right-panel PR tab and PR hover cards;
+   - the queued icon and color on a thread's badge for several PRs or a stack, once every PR still open waits in the queue;
    - "PR queued" in thread headers and the sidebar;
    - no Merge quick action on a queued row;
    - "Merge when ready" on branches that require a merge queue;
