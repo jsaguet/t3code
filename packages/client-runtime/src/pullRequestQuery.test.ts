@@ -211,3 +211,28 @@ describe("combining the menu filters with a typed query", () => {
     ).toStrictEqual({});
   });
 });
+
+describe("a review requested from the viewer by name", () => {
+  it("reads only the viewer's own user-review-requested as a filter", () => {
+    expect(parsePullRequestQuery("user-review-requested:@me fix")).toEqual({
+      text: "fix",
+      filters: { requestedReviewer: "me" },
+    });
+    expect(parsePullRequestQuery("USER-REVIEW-REQUESTED:me").filters).toEqual({
+      requestedReviewer: "me",
+    });
+    expect(
+      parsePullRequestQuery("user-review-requested:octocat -user-review-requested:@me fix"),
+    ).toEqual({ text: "fix", filters: {} });
+  });
+
+  it("clears the typed qualifier when the menu turns the filter off", () => {
+    const query = "user-review-requested:@me fix";
+    expect(pullRequestMenuFilters(parsePullRequestQuery(query).filters, {})).toMatchObject({
+      requestedReviewer: "me",
+    });
+    const update = applyPullRequestFilterChange(query, {}, {});
+    expect(update.query).toBe("fix");
+    expect(update.filters.requestedReviewer).toBeUndefined();
+  });
+});

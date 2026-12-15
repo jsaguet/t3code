@@ -77,6 +77,7 @@ export function parsePullRequestQuery(raw: string): {
   let draft: PullRequestListFilters["draft"];
   let review: PullRequestListFilters["review"];
   let checks: PullRequestListFilters["checks"];
+  let requestedReviewer: PullRequestListFilters["requestedReviewer"];
   for (const [token] of raw.matchAll(QUERY_TOKEN)) {
     const qualifier = /^(-?)([A-Za-z][A-Za-z0-9_-]*):(.*)$/.exec(token);
     const value = qualifier === null ? "" : qualifierValue(qualifier[3] ?? "");
@@ -118,6 +119,10 @@ export function parsePullRequestQuery(raw: string): {
         if (!negated) checks = CHECKS_VALUES[key];
         continue;
       }
+      // Fork: only the viewer's own `@me` maps to a filter; other logins are dropped as before.
+      case "user-review-requested":
+        if (!negated && authorKey(value) === "me") requestedReviewer = "me";
+        continue;
       // GitHub's own scope qualifier; only is:draft maps to a filter.
       case "is":
         if (value.toLowerCase() === "draft") draft = negated ? "hide" : "only";
@@ -160,6 +165,7 @@ export function parsePullRequestQuery(raw: string): {
       ...(draft === undefined ? {} : { draft }),
       ...(review === undefined ? {} : { review }),
       ...(checks === undefined ? {} : { checks }),
+      ...(requestedReviewer === undefined ? {} : { requestedReviewer }),
     },
   };
 }
@@ -208,7 +214,7 @@ export function boundPullRequestFilters(filters: PullRequestListFilters): PullRe
 }
 
 /** The Filters menu's radio qualifiers: it shows a typed one in place of its own value. */
-const MENU_QUALIFIERS = ["author", "draft", "review", "checks"] as const;
+const MENU_QUALIFIERS = ["author", "draft", "review", "checks", "requestedReviewer"] as const;
 type MenuQualifier = (typeof MENU_QUALIFIERS)[number];
 
 function menuAuthor(author: string | undefined): string | undefined {
@@ -230,6 +236,7 @@ export function pullRequestMenuFilters(
     draft: typed.draft ?? menuFilters.draft,
     review: typed.review ?? menuFilters.review,
     checks: typed.checks ?? menuFilters.checks,
+    requestedReviewer: typed.requestedReviewer ?? menuFilters.requestedReviewer,
   };
 }
 
@@ -273,6 +280,9 @@ export function applyPullRequestFilterChange(
       draft: changed("draft") ? next.draft : menuFilters.draft,
       review: changed("review") ? next.review : menuFilters.review,
       checks: changed("checks") ? next.checks : menuFilters.checks,
+      requestedReviewer: changed("requestedReviewer")
+        ? next.requestedReviewer
+        : menuFilters.requestedReviewer,
     },
   };
 }

@@ -310,6 +310,7 @@ export function PullRequestsPage() {
           ...(next.draft ? { draft: next.draft } : {}),
           ...(next.review ? { review: next.review } : {}),
           ...(next.checks ? { checks: next.checks } : {}),
+          ...(next.requestedReviewer ? { requestedReviewer: next.requestedReviewer } : {}),
           ...(next.author ? { author: next.author } : {}),
           ...(next.labels && next.labels.length > 0 ? { labels: next.labels } : {}),
         };
@@ -356,7 +357,7 @@ export function PullRequestsPage() {
   const turnRefreshToken = turnRefreshes
     .map(([environmentId, revision]) => `${environmentId}:${revision}`)
     .join("|");
-  const scopeKey = `${environmentKey}:${assignmentKey}:${search.state}:${search.involvement}:${scopedProjectId ?? ""}:${search.host ?? ""}:${search.draft ?? ""}:${search.review ?? ""}:${search.checks ?? ""}:${search.author ?? ""}:${search.labels?.join("\u0000") ?? ""}`;
+  const scopeKey = `${environmentKey}:${assignmentKey}:${search.state}:${search.involvement}:${scopedProjectId ?? ""}:${search.host ?? ""}:${search.draft ?? ""}:${search.review ?? ""}:${search.checks ?? ""}:${search.requestedReviewer ?? ""}:${search.author ?? ""}:${search.labels?.join("\u0000") ?? ""}`;
   const filterKey = `${scopeKey}:${sentQuery}`;
   const statsScope: PullRequestStatsScope = { key: filterKey, policy: statsPolicy };
   const [page, setPage] = useState<{
@@ -796,11 +797,13 @@ export function PullRequestsPage() {
   );
 
   const heldEntries = ordered?.key === filterKey ? ordered.entries : (listData?.entries ?? []);
+  const baselineFiltersLocally =
+    typedParsed.filters.checks === undefined && typedParsed.filters.requestedReviewer === undefined;
   const overlayInput = { state: search.state, filters };
   const shownEntries = usePendingListEntries(overlayInput, heldEntries);
   const shownBaseline = usePendingListEntries(
     overlayInput,
-    typedParsed.filters.checks === undefined ? baselineQuery.data?.entries : undefined,
+    baselineFiltersLocally ? baselineQuery.data?.entries : undefined,
   );
   const shownAuthored = usePendingListEntries(
     overlayInput,
@@ -821,11 +824,9 @@ export function PullRequestsPage() {
     heldPullRequestsBySurface,
   } = pullRequestGroups({
     known: shownEntries,
-    // The baseline was read without typed qualifiers, and rows cannot be checked for `checks:`.
-    baseline:
-      typedParsed.filters.checks === undefined && baselineQuery.data !== null
-        ? shownBaseline
-        : undefined,
+    // The baseline was read without typed qualifiers, and rows cannot be checked for `checks:`
+    // or for a review requested from the viewer by name.
+    baseline: baselineFiltersLocally && baselineQuery.data !== null ? shownBaseline : undefined,
     providers: baselineQuery.data?.providers ?? listData?.providers ?? [],
     viewers,
     involvement: search.involvement,
@@ -1524,6 +1525,7 @@ export function PullRequestsPage() {
           draft: next.draft,
           review: next.review,
           checks: next.checks,
+          requestedReviewer: next.requestedReviewer,
           author: next.author,
           labels: next.labels?.flatMap((group) => group),
         });

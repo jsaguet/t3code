@@ -1149,6 +1149,7 @@ function filterQualifiers(
     ...(filters.checks === undefined
       ? []
       : [`status:${filters.checks === "passing" ? "success" : "failure"}`]),
+    ...(filters.requestedReviewer === undefined ? [] : [`user-review-requested:${viewer}`]),
   ];
 }
 
@@ -1171,7 +1172,9 @@ function matchesFilters(
     (filters.excludedLabels === undefined || !filters.excludedLabels.some(holds)) &&
     (filters.author === undefined ||
       item.author?.login.toLowerCase() ===
-        resolvePullRequestAuthorFilter(filters.author, viewer).toLowerCase())
+        resolvePullRequestAuthorFilter(filters.author, viewer).toLowerCase()) &&
+    (filters.requestedReviewer === undefined ||
+      item.reviewRequestLogins.some((login) => login.toLowerCase() === viewer.toLowerCase()))
   );
 }
 
