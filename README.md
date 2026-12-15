@@ -1,6 +1,6 @@
 # T3 Code (Queued)
 
-An unofficial T3 Code build that shows GitHub's merge queue everywhere, not only on the PR detail page. Since nightly `v0.1.17-nightly.20261212.6120`, the official app itself shows a queued PR's position on its detail page, offers "Remove from queue", and sends ready PRs to the queue (upstream [#53898](https://github.com/pingdotgg/t3code/pull/53898)). This build is the latest T3 Code nightly plus six commits on the [`queued`](https://github.com/jsaguet/t3code/tree/queued) branch of this fork:
+An unofficial T3 Code build that shows GitHub's merge queue everywhere, not only on the PR detail page. Since nightly `v0.1.17-nightly.20261212.6120`, the official app itself shows a queued PR's position on its detail page, offers "Remove from queue", and sends ready PRs to the queue (upstream [#53898](https://github.com/pingdotgg/t3code/pull/53898)). This build is the latest T3 Code nightly plus seven commits on the [`queued`](https://github.com/jsaguet/t3code/tree/queued) branch of this fork:
 
 1. This fork's update signal: the sidebar's update button lights up when there is something to rebuild, and its popover gives the command to run.
 2. This fork's own commit, which shows the queue everywhere else:
@@ -16,6 +16,7 @@ An unofficial T3 Code build that shows GitHub's merge queue everywhere, not only
 4. Upstream PR [#28200](https://github.com/pingdotgg/t3code/pull/28200), carried until it ships: a PR watch waits for required checks that have not started yet (a `needs:` aggregate job), instead of saying "All N required checks passed" early ([#28183](https://github.com/pingdotgg/t3code/issues/28183)).
 5. A fork fix for the same false wake from a job skipped while the PR was a draft: while the ready-for-review run is still going, the old skipped result counts as pending (first half of [#51668](https://github.com/pingdotgg/t3code/issues/51668)).
 6. Hovering or clicking the Queued badge on a PR shows the PRs ahead of it in the queue, GitHub's time estimate and the checks on its merge group.
+7. A pull request list filter for reviews requested from you by name, leaving out requests made to your teams: Filters › Review requested from › Me, not my teams, or `user-review-requested:@me` in the search box.
 
 You build the app on your own Mac from the published branch. It installs as `/Applications/T3 Code (Queued).app`, next to the official app, which stays installed. It never updates itself: its version (for example `0.1.14-preview.20261202.5597`) is a preview version, which upstream ships without an update feed.
 
