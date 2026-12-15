@@ -206,6 +206,16 @@ const CHECKS_OPTIONS = [
   { value: "failing", label: msg({ context: "checks filter" })`Failing`, Icon: CircleXIcon },
 ] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<string>>>;
 
+// Fork: GitHub's `user-review-requested`, which leaves out requests made to the viewer's teams.
+const REQUESTED_REVIEWER_OPTIONS = [
+  {
+    value: UNFILTERED_VALUE,
+    label: msg({ context: "pull request filter" })`All`,
+    Icon: LayersIcon,
+  },
+  { value: "me", label: msg("Me, not my teams"), Icon: UserRoundIcon },
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<string>>>;
+
 function PullRequestFilterRadioGroup<Value extends string>({
   label,
   value,
@@ -615,6 +625,7 @@ export function PullRequestFiltersMenu({
     filters.draft,
     filters.review,
     filters.checks,
+    filters.requestedReviewer,
     filters.author,
     ...selectedLabels,
   ].filter(Boolean).length;
@@ -710,6 +721,12 @@ export function PullRequestFiltersMenu({
           value={filters.checks ?? UNFILTERED_VALUE}
           options={resolveFilterOptions(CHECKS_OPTIONS, resolve)}
           onChange={(checks) => updateFilter("checks", checks)}
+        />
+        <PullRequestFilterRadioSubmenu
+          label={gt({ context: "pull request filter" })`Review requested from`}
+          value={filters.requestedReviewer ?? UNFILTERED_VALUE}
+          options={resolveFilterOptions(REQUESTED_REVIEWER_OPTIONS, resolve)}
+          onChange={(requestedReviewer) => updateFilter("requestedReviewer", requestedReviewer)}
         />
         {hostOptions.length > 2 ? (
           <>

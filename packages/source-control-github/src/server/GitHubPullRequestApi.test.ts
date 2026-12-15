@@ -1669,6 +1669,35 @@ layer("GitHubPullRequestApi.layer", (it) => {
     }),
   );
 
+  it.effect("asks for the viewer's own review requests, leaving out team requests", () =>
+    Effect.gen(function* () {
+      mockedExecute.mockImplementation((call) =>
+        Effect.succeed(
+          call.kind === "graphql" && call.operationName === "PullRequestList"
+            ? emptyList()
+            : emptySearch(),
+        ),
+      );
+      const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+
+      yield* cli.listPullRequests({
+        cwd: "/w",
+        repository: "acme/web",
+        host: "github.com",
+        state: "open",
+        involvement: "reviewing",
+        viewer: "bilal",
+        limit: 10,
+        filters: { requestedReviewer: "me" },
+      });
+
+      expect(searchOfCall(0)).toBe(
+        "is:pr is:open review-requested:bilal user-review-requested:bilal " +
+          "sort:updated-desc repo:acme/web",
+      );
+    }),
+  );
+
   it.effect('resolves an author filter of "me" to the viewer, not the literal word', () =>
     Effect.gen(function* () {
       mockedExecute.mockImplementation((call) =>
@@ -1951,6 +1980,40 @@ layer("GitHubPullRequestApi.layer", (it) => {
       expect(batch.items).toEqual([]);
       assert.isTrue(batch.truncated);
       expect(listed).toEqual([51, 100, 100, 100, 100, 100, 100, 100, 100, 100, 49]);
+    }),
+  );
+
+  it.effect("the search-free fallback keeps only reviews requested from the viewer by name", () =>
+    Effect.gen(function* () {
+      mockedExecute.mockReturnValueOnce(Effect.succeed(emptySearch()));
+      mockedExecute.mockReturnValueOnce(
+        Effect.succeed(
+          output(
+            listedPullRequests(3, 1, (number) => ({
+              reviewRequests:
+                number === 1
+                  ? [{ login: "bilal" }]
+                  : number === 2
+                    ? [{ slug: "platform", name: "Platform" }]
+                    : [{ login: "octocat" }],
+            })),
+          ),
+        ),
+      );
+      const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+
+      const batch = yield* cli.listPullRequests({
+        cwd: "/w",
+        repository: "acme/web",
+        host: "github.com",
+        state: "open",
+        involvement: "reviewing",
+        viewer: "Bilal",
+        limit: 10,
+        filters: { requestedReviewer: "me" },
+      });
+
+      expect(batch.items.map((item) => item.number)).toEqual([1]);
     }),
   );
 

@@ -56,6 +56,7 @@ export function pullRequestSavedViewPatch(
     draft: preferences.draft,
     review: preferences.review,
     checks: preferences.checks,
+    requestedReviewer: preferences.requestedReviewer,
     author: preferences.author,
     labels: preferences.labels,
     sort: preferences.sort,

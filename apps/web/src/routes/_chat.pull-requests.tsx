@@ -79,6 +79,7 @@ export const Route = createFileRoute("/_chat/pull-requests")({
         ? raw.review
         : undefined,
     checks: raw.checks === "passing" || raw.checks === "failing" ? raw.checks : undefined,
+    requestedReviewer: raw.requestedReviewer === "me" ? "me" : undefined,
     author:
       typeof raw.author === "string"
         ? boundPullRequestFilterText(raw.author.trim()) || undefined

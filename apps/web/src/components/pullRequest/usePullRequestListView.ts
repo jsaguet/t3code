@@ -224,6 +224,7 @@ export function usePullRequestQueryFilters(search: PullRequestsSearch, typedQuer
     ...(search.draft ? { draft: search.draft } : {}),
     ...(search.review ? { review: search.review } : {}),
     ...(search.checks ? { checks: search.checks } : {}),
+    ...(search.requestedReviewer ? { requestedReviewer: search.requestedReviewer } : {}),
     ...(search.author ? { author: search.author } : {}),
     ...(search.labels ? { labels: search.labels.map((label) => [label]) } : {}),
   };

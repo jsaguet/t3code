@@ -46,6 +46,8 @@ export const PullRequestListFilters = Schema.Struct({
   labels: Schema.optional(Schema.Array(PullRequestQualifierValues).check(Schema.isMaxLength(10))),
   excludedLabels: Schema.optional(PullRequestQualifierValues),
   author: Schema.optional(PullRequestQualifierValue),
+  /** Fork: only pull requests that request the viewer's review by name, not through a team. */
+  requestedReviewer: Schema.optional(Schema.Literals(["me"])),
 });
 export type PullRequestListFilters = typeof PullRequestListFilters.Type;
 

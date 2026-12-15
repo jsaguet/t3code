@@ -353,7 +353,9 @@ export function matchesPullRequestFilters(
     (filters.excludedLabels === undefined || !filters.excludedLabels.some(holds)) &&
     (filters.author === undefined ||
       entry.author?.login.toLowerCase() ===
-        resolvePullRequestAuthorFilter(filters.author, viewer).toLowerCase())
+        resolvePullRequestAuthorFilter(filters.author, viewer).toLowerCase()) &&
+    // Rows only say a review is requested, maybe from a team; the host narrows it to the viewer.
+    (filters.requestedReviewer === undefined || entry.viewerReviewRequested)
   );
 }
 

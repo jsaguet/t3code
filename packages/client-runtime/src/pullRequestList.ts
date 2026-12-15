@@ -311,6 +311,8 @@ export function filterPullRequestList<
       return false;
     if (filters.review === "none" && entry.reviewDecision) return false;
     if (filters.checks && entry.checksState && entry.checksState !== filters.checks) return false;
+    // Rows only say a review is requested, maybe from a team; the host narrows it to the viewer.
+    if (filters.requestedReviewer && !entry.viewerReviewRequested) return false;
     if (hasLabelFilter) {
       const labels = new Set(entry.labels.map((label) => normalize(label.name)));
       if (included?.some((group) => !group.some((label) => labels.has(label)))) return false;
@@ -327,6 +329,7 @@ export function filterPullRequestList<
   const viewerScoped =
     controls.involvement === "authored" ||
     controls.involvement === "reviewing" ||
+    filters.requestedReviewer !== undefined ||
     (filters.author !== undefined && /^@?me$/i.test(filters.author.trim()));
   const reachable = (entry: Entry) =>
     !connectedEnvironmentIds ||
@@ -379,6 +382,7 @@ export function pullRequestViewMatches(
       controls.filters.review,
       controls.filters.checks,
       controls.filters.author,
+      controls.filters.requestedReviewer,
       controls.filters.labels
         ?.map((group) => [...group].sort())
         .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
