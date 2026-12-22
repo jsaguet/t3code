@@ -67,7 +67,9 @@ type ChecksReopenCommand = Extract<
   { readonly type: "thread.pull-request-watch.checks-reopen" }
 >;
 
-const testCrypto = SecureRandom.make((size) => new Uint8Array(size).fill(1));
+// Each draw differs, so the orchestrator does not take a later sync for a replay of the first.
+let randomDraws = 0;
+const testCrypto = SecureRandom.make((size) => new Uint8Array(size).fill(++randomDraws % 256));
 
 const makeSyncThread = (id: string, overrides: Partial<OrchestrationV2AppThread> = {}) =>
   makeThread(ThreadId.make(id), DateTime.makeUnsafe("2026-08-01T00:00:00.000Z"), {
@@ -489,6 +491,45 @@ describe("PullRequestSyncReactor", () => {
         assert.strictEqual((yield* Ref.get(fixture.summaryCalls)).length, 2);
         assert.strictEqual((yield* Ref.get(fixture.stackCalls)).length, 1);
         assert.strictEqual((yield* Ref.get(fixture.syncCommands)).length, 1);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  // Fork: joining or moving in a merge queue leaves `updatedAt` alone.
+  it.effect("syncs a pull request joining, moving up in and leaving the merge queue", () =>
+    Effect.gen(function* () {
+      const answers = yield* Ref.make<ReadonlyArray<PullRequestSummary["mergeQueue"]>>([
+        undefined,
+        { state: "awaiting-checks", position: 2, ahead: [] },
+        { state: "awaiting-checks", position: 2 },
+        { state: "mergeable", position: 1 },
+        undefined,
+      ]);
+      const fixture = yield* makeHarness({
+        threads: [makeSyncThread("one", { pullRequests: [makeLink(42)] })],
+        summary: (input) =>
+          Ref.modify(answers, ([mergeQueue, ...rest]) => [
+            makeSummary(input, {
+              updatedAt: NOW,
+              ...(mergeQueue === undefined ? {} : { mergeQueue }),
+            }),
+            rest,
+          ]),
+      });
+
+      yield* Effect.gen(function* () {
+        const reactor = yield* startAndSweep(fixture);
+        for (let sweep = 0; sweep < 4; sweep++) yield* sweepAgain(fixture, reactor);
+
+        assert.deepStrictEqual(
+          (yield* Ref.get(fixture.syncCommands)).map((command) => command.snapshot.mergeQueue),
+          [
+            undefined,
+            { state: "awaiting-checks", position: 2 },
+            { state: "mergeable", position: 1 },
+            undefined,
+          ],
+        );
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

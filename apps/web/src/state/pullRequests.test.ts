@@ -66,6 +66,7 @@ import {
   newestDisplayedPullRequestSummary,
   rememberPullRequestListAnswer,
   restorePullRequestList,
+  threadPullRequestLinkToSummary,
   usePullRequestList,
   useSharedPullRequestSummary,
 } from "./pullRequests";
@@ -123,6 +124,37 @@ describe("pull request summary cache", () => {
     });
     const cleared = observed(summary({ checksState: null, observedAt: 300 }), 300);
     expect(newestPullRequestObservation(list, cleared)?.summary.checksState).toBeNull();
+  });
+
+  // Fork: joining a merge queue leaves `updatedAt` alone, so the read time decides.
+  it("shows a thread's synced queue over a same-dated read from before the PR joined it", () => {
+    const before = summary({ observedAt: Date.parse("2026-09-10T00:05:00Z") });
+    const link = {
+      host: "github.com",
+      repository: "acme/widget",
+      number: 7,
+      url: "https://github.com/acme/widget/pull/7",
+      source: "created" as const,
+      linkedAt: "2026-09-10T00:00:00Z",
+      snapshot: {
+        state: "open" as const,
+        title: "Improve widget",
+        headBranch: "improve-widget",
+        baseBranch: "main",
+        isDraft: false,
+        updatedAt: "2026-09-10T00:00:00Z",
+        syncedAt: "2026-09-10T00:06:00.000Z",
+        mergeQueue: { state: "awaiting-checks" as const, position: 2 },
+      },
+      stack: null,
+    };
+    const saved = threadPullRequestLinkToSummary(link, before.projectId);
+    expect(newestPullRequestSummary(saved, before)?.mergeQueue).toEqual({
+      state: "awaiting-checks",
+      position: 2,
+    });
+    const after = summary({ observedAt: Date.parse("2026-09-10T00:07:00Z") });
+    expect(newestPullRequestSummary(saved, after)).toBe(after);
   });
 
   it("treats merged as final and otherwise prefers the later host update", () => {

@@ -377,6 +377,10 @@ function snapshotFieldsOf(summary: PullRequestSummary): SnapshotFields {
     ...(summary.checksState === undefined ? {} : { checksState: summary.checksState }),
     ...(summary.mergeability === undefined ? {} : { mergeability: summary.mergeability }),
     ...(summary.rebaseRequired === undefined ? {} : { rebaseRequired: summary.rebaseRequired }),
+    // Fork: the sweep's summary read already carries the queue; the queue overview stays out.
+    ...(summary.mergeQueue === undefined
+      ? {}
+      : { mergeQueue: { state: summary.mergeQueue.state, position: summary.mergeQueue.position } }),
   };
 }
 
@@ -426,7 +430,10 @@ function snapshotFieldsEqual(left: SnapshotFields, right: SnapshotFields): boole
     (left.reviewDecision ?? null) === (right.reviewDecision ?? null) &&
     (left.checksState ?? null) === (right.checksState ?? null) &&
     left.mergeability === right.mergeability &&
-    left.rebaseRequired === right.rebaseRequired
+    left.rebaseRequired === right.rebaseRequired &&
+    // Fork: joining or moving in a merge queue leaves `updatedAt` alone.
+    (left.mergeQueue?.state ?? null) === (right.mergeQueue?.state ?? null) &&
+    (left.mergeQueue?.position ?? null) === (right.mergeQueue?.position ?? null)
   );
 }
 

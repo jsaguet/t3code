@@ -370,7 +370,7 @@ export const PullRequestVisibility = Schema.Literals(["public", "private"]);
 export type PullRequestVisibility = typeof PullRequestVisibility.Type;
 
 /** Where a pull request waits in the host's merge queue. */
-const PullRequestMergeQueueEntryState = Schema.Literals([
+export const PullRequestMergeQueueEntryState = Schema.Literals([
   "queued",
   "awaiting-checks",
   "mergeable",

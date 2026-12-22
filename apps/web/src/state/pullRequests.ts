@@ -619,6 +619,7 @@ export function threadPullRequestLinkToSummary(
   projectId: ProjectId,
 ): PullRequestSummary | null {
   if (link.snapshot === null) return null;
+  const syncedAt = Date.parse(link.snapshot.syncedAt);
   return {
     ...link.snapshot,
     provider: (
@@ -630,6 +631,9 @@ export function threadPullRequestLinkToSummary(
     url: link.url,
     // Undated links supply fallback fields and can still establish a final merged state.
     updatedAt: link.snapshot.updatedAt ?? UNDATED_PULL_REQUEST_UPDATED_AT,
+    // Fork: the server's sync is a read too, so a same-dated one, such as a pull request joining
+    // its merge queue, wins over an earlier read on the server's clock.
+    ...(Number.isNaN(syncedAt) ? {} : { observedAt: syncedAt }),
   };
 }
 

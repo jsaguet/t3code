@@ -701,14 +701,9 @@ export const PullRequestSearchMoved = GraphQL.query("PullRequestSearchMoved", {
     ],
     fragments: [
       { name: "PullRequestRowFields", body: ["on PullRequest{id number title url author{__typename login avatarUrl...on User{name}}headRefName baseRefName state isDraft mergeable reviewDecision createdAt updatedAt mergedAt repository{nameWithOwner}}"] },
-<<<<<<< HEAD
-      { name: "PullRequestRowDotCom", body: ["on PullRequest{statusCheckRollup{state}stack{number size baseRefName}stackEntry{position}}"] },
+      { name: "PullRequestRowDotCom", body: ["on PullRequest{statusCheckRollup{state}isInMergeQueue mergeQueueEntry{state position}stack{number size baseRefName}stackEntry{position}}"] },
       { name: "PullRequestRowPages", body: ["on PullRequest{...PullRequestRowPagesBase latestReviews(first:20){nodes{isMinimized}}}"] },
       { name: "PullRequestRowPagesBase", body: ["on PullRequest{latestReviews(first:20){nodes{state author{__typename login}}}reviewRequests(first:20){nodes{requestedReviewer{__typename...on User{login}...on Team{slug}}}}labels(first:20){nodes{name color description}}}"] }
-=======
-      { name: "PullRequestRowDotCom", body: ["on PullRequest{statusCheckRollup{state}isInMergeQueue mergeQueueEntry{state position}stack{number size baseRefName}stackEntry{position}}"] },
-      { name: "PullRequestRowPages", body: ["on PullRequest{latestReviews(first:20){nodes{state isMinimized author{__typename login}}}reviewRequests(first:20){nodes{requestedReviewer{__typename...on User{login}...on Team{slug}}}}labels(first:20){nodes{name color description}}}"] }
->>>>>>> f39fc25c8e (fork(queued): show merge queue status and actions everywhere)
     ]
   },
   variables: {

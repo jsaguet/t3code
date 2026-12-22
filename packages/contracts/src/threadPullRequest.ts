@@ -13,6 +13,7 @@ import {
   PullRequestActor,
   PullRequestChecksState,
   PullRequestMergeability,
+  PullRequestMergeQueueEntryState,
   PullRequestReviewDecision,
   PullRequestState,
 } from "./pullRequest.ts";
@@ -56,6 +57,10 @@ export const ThreadPullRequestSnapshot = Schema.Struct({
   checksState: Schema.optional(Schema.NullOr(PullRequestChecksState)),
   mergeability: Schema.optional(PullRequestMergeability),
   rebaseRequired: Schema.optional(Schema.Boolean),
+  /** Fork: where the pull request waits in the merge queue, absent when it is not queued. */
+  mergeQueue: Schema.optional(
+    Schema.Struct({ state: PullRequestMergeQueueEntryState, position: NonNegativeInt }),
+  ),
 });
 export type ThreadPullRequestSnapshot = typeof ThreadPullRequestSnapshot.Type;
 
